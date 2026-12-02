@@ -136,7 +136,11 @@
               <span class="tiny" id="stage-kind">自动</span>
             </div>
             <div class="scene-picker" id="scene-picker"></div>
-            <p class="tiny muted">仅大屏输出端渲染 3D 装饰；控制台保持轻量。</p>
+            <button class="btn ghost wide fg-toggle" id="btn-foreground" data-act="toggle-foreground">
+              <span>3D 前景遮挡</span>
+              <span class="fg-state" id="fg-state">关闭</span>
+            </button>
+            <p class="tiny muted">仅大屏输出端渲染 3D 装饰；前景层默认关闭，可与主内容形成遮挡。</p>
           </div>
         </aside>
       </main>

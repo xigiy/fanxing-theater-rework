@@ -24,6 +24,8 @@ export interface StageCreateOptions {
   renderer: RendererKind;
   quality: QualityPreset;
   preset: ScenePreset;
+  /** background 为背景舞台；foreground 为透明前景遮挡层 */
+  variant?: 'background' | 'foreground';
 }
 
 let gpuName: string | null = null;

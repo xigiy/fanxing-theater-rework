@@ -69,6 +69,8 @@ export interface Settings {
   stageScene: ScenePreset;
   /** 大屏黑场时是否停渲染省电 */
   pauseOnBlackout: boolean;
+  /** 3D 前景遮挡层，默认关闭 */
+  foreground: boolean;
 }
 
 export interface SubtitleState {
@@ -123,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.9,
   stageScene: 'aurora',
   pauseOnBlackout: true,
+  foreground: false,
 };
 
 /** 各类型在 UI 中的标识色 */

@@ -17,6 +17,7 @@ const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel)
 const dom = {
   root: $('#stage-root') as HTMLDivElement,
   canvas: $('#gl') as HTMLCanvasElement,
+  fgCanvas: $('#gl-fg') as HTMLCanvasElement,
   media: $('#media') as HTMLDivElement,
   idle: $('#idle') as HTMLDivElement,
   idleTitle: $('#idle-title') as HTMLHeadingElement,
@@ -43,6 +44,7 @@ const bus = getBus();
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
 let stage: Stage | null = null;
+let fgStage: Stage | null = null;
 let live: LiveState = {
   cue: null,
   cueIndex: -1,
@@ -203,6 +205,7 @@ function enableAudio(): void {
 
 function applyPlaying(playing: boolean): void {
   stage?.setIntensity(playing ? 1 : 0.42);
+  fgStage?.setIntensity(playing ? 0.95 : 0.55);
   if (!mediaEl) return;
   if (playing) tryPlay(mediaEl);
   else mediaEl.pause();
@@ -222,8 +225,13 @@ function applySubtitle(sub: SubtitleState): void {
 
 function setBlackout(on: boolean): void {
   dom.blackout.classList.toggle('on', on);
-  if (settings.pauseOnBlackout) stage?.setPaused(on);
-  else stage?.setPaused(false);
+  if (settings.pauseOnBlackout) {
+    stage?.setPaused(on);
+    fgStage?.setPaused(on);
+  } else {
+    stage?.setPaused(false);
+    fgStage?.setPaused(false);
+  }
   dom.idle.classList.toggle('hidden', on || !!live.cue);
   applySubtitle(live.subtitle);
 }
@@ -379,6 +387,96 @@ function failLayer(message: string): void {
   mediaEl = null;
 }
 
+/* ---------------- 播放器卡片 ---------------- */
+
+interface PlayerUi {
+  card: HTMLDivElement;
+  fill: HTMLElement;
+  timeEl: HTMLElement;
+  stateEl: HTMLElement;
+}
+
+function buildPlayerChrome(card: HTMLDivElement, badge: string, title: string): PlayerUi {
+  const bar = document.createElement('div');
+  bar.className = 'player-bar';
+
+  const tag = document.createElement('span');
+  tag.className = 'player-badge';
+  tag.textContent = badge;
+
+  const meta = document.createElement('div');
+  meta.className = 'player-meta';
+  const titleEl = document.createElement('b');
+  titleEl.className = 'player-title';
+  titleEl.textContent = title;
+  const timeEl = document.createElement('span');
+  timeEl.className = 'player-time';
+  timeEl.textContent = '00:00 / 00:00';
+  meta.append(titleEl, timeEl);
+
+  const stateEl = document.createElement('span');
+  stateEl.className = 'player-state';
+  stateEl.textContent = '已暂停';
+
+  bar.append(tag, meta, stateEl);
+
+  const progress = document.createElement('div');
+  progress.className = 'player-progress';
+  const fill = document.createElement('i');
+  progress.appendChild(fill);
+
+  card.append(bar, progress);
+  return { card, fill, timeEl, stateEl };
+}
+
+function wirePlayer(ui: PlayerUi, media: HTMLMediaElement): void {
+  const paint = () => {
+    const duration = Number.isFinite(media.duration) ? media.duration : 0;
+    const time = media.currentTime || 0;
+    ui.fill.style.width = duration ? `${Math.min(100, (time / duration) * 100)}%` : '0%';
+    ui.timeEl.textContent = `${formatTime(time)} / ${duration ? formatTime(duration) : '00:00'}`;
+    const playing = !media.paused && !media.ended;
+    ui.card.classList.toggle('playing', playing);
+    ui.stateEl.textContent = media.ended ? '已结束' : playing ? '播放中' : '已暂停';
+  };
+  media.addEventListener('loadedmetadata', paint);
+  media.addEventListener('durationchange', paint);
+  media.addEventListener('timeupdate', paint);
+  media.addEventListener('play', paint);
+  media.addEventListener('pause', paint);
+  media.addEventListener('ended', paint);
+  paint();
+}
+
+/* ---------------- 3D 前景遮挡层 ---------------- */
+
+async function applyForeground(): Promise<void> {
+  const on = !!settings.foreground;
+  dom.fgCanvas.hidden = !on;
+  if (!on) {
+    fgStage?.dispose();
+    fgStage = null;
+    return;
+  }
+  if (!fgStage) {
+    const created = await createStage(dom.fgCanvas, {
+      renderer: settings.renderer,
+      quality: settings.quality,
+      preset: ambientPreset,
+      variant: 'foreground',
+    });
+    if (!settings.foreground) {
+      created?.dispose();
+      return;
+    }
+    fgStage = created;
+  }
+  fgStage?.setQuality(resolveQuality(settings.quality));
+  fgStage?.setPreset(ambientPreset);
+  fgStage?.setIntensity(live.playing ? 0.95 : 0.55);
+  fgStage?.setPaused(live.blackout && settings.pauseOnBlackout);
+}
+
 /* ---------------- 渲染各类型环节 ---------------- */
 
 async function renderCue(cue: Cue | null, transition: LiveState['transition']): Promise<void> {
@@ -386,6 +484,7 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
   if (!cue) {
     clearLayers();
     stage?.setPreset(ambientPreset);
+    fgStage?.setPreset(ambientPreset);
     return;
   }
 
@@ -395,6 +494,7 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
       clearLayers();
       ambientPreset = cue.options?.scene ?? settings.stageScene;
       stage?.setPreset(ambientPreset);
+      fgStage?.setPreset(ambientPreset);
       stage?.pulse(1.1);
       showSceneLabel(`场景 · ${sceneLabel(ambientPreset)}`);
       return;
@@ -448,21 +548,32 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
         if (revoke) URL.revokeObjectURL(src);
         return;
       }
-      const layer = makeLayer();
+      const layer = makeLayer(['player-layer']);
       if (revoke) trackUrl(layer, src);
       const video = document.createElement('video');
-      video.className = `media-video fit-${cue.options?.fit ?? 'contain'}`;
+      video.className = `player-video fit-${cue.options?.fit ?? 'contain'}`;
       video.src = src;
       video.loop = !!cue.options?.loop;
       video.playsInline = true;
       video.preload = 'auto';
       video.volume = clamp(live.volume * (cue.options?.volume ?? 1), 0, 1);
-      layer.appendChild(video);
+
+      const card = document.createElement('div');
+      card.className = 'player-card video-player';
+      const screen = document.createElement('div');
+      screen.className = 'player-screen';
+      screen.appendChild(video);
+      card.appendChild(screen);
+      const ui = buildPlayerChrome(card, 'VIDEO', cue.title);
+      wirePlayer(ui, video);
+      layer.appendChild(card);
+
       layerMedia.set(layer, video);
       mediaEl = video;
       video.addEventListener('ended', () => {
         live = { ...live, playing: false };
         stage?.setIntensity(0.42);
+        fgStage?.setIntensity(0.55);
       });
       const canPlay = await waitFor(video, 'loadeddata', 3200);
       if (sig !== lastCueSig) {
@@ -485,36 +596,38 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
         if (revoke) URL.revokeObjectURL(src);
         return;
       }
-      const layer = makeLayer(['audio-layer']);
+      const layer = makeLayer(['player-layer']);
       if (revoke) trackUrl(layer, src);
       const audio = document.createElement('audio');
       audio.src = src;
       audio.loop = cue.options?.loop ?? true;
       audio.volume = clamp(live.volume * (cue.options?.volume ?? 1), 0, 1);
-      layer.appendChild(audio);
-      layerMedia.set(layer, audio);
-      mediaEl = audio;
 
       const card = document.createElement('div');
-      card.className = 'audio-card';
-      const bars = document.createElement('div');
-      bars.className = 'audio-bars';
-      for (let i = 0; i < 7; i++) bars.appendChild(document.createElement('i'));
-      const meta = document.createElement('div');
-      meta.className = 'audio-meta';
-      const kicker = document.createElement('span');
-      kicker.className = 'audio-kicker';
-      kicker.textContent = 'AUDIO · 音频播放中';
-      const title = document.createElement('span');
-      title.className = 'audio-title';
-      title.textContent = cue.title;
-      meta.append(kicker, title);
-      card.append(bars, meta);
-      layer.appendChild(card);
+      card.className = 'player-card audio-player';
+      const art = document.createElement('div');
+      art.className = 'player-art';
+      const disc = document.createElement('div');
+      disc.className = 'player-disc';
+      const note = document.createElement('span');
+      note.textContent = '♪';
+      disc.appendChild(note);
+      const eq = document.createElement('div');
+      eq.className = 'player-eq';
+      for (let i = 0; i < 7; i++) eq.appendChild(document.createElement('i'));
+      art.append(disc, eq);
+      card.appendChild(art);
+      const ui = buildPlayerChrome(card, 'AUDIO', cue.title);
+      wirePlayer(ui, audio);
+      layer.append(card, audio);
+
+      layerMedia.set(layer, audio);
+      mediaEl = audio;
 
       audio.addEventListener('ended', () => {
         live = { ...live, playing: false };
         stage?.setIntensity(0.42);
+        fgStage?.setIntensity(0.55);
       });
 
       activateLayer(layer, transition);
@@ -592,12 +705,16 @@ function handleMessage(msg: BusMessage): void {
   switch (msg.t) {
     case 'settings': {
       const prevRenderer = settings.renderer;
+      const prevForeground = settings.foreground;
       settings = { ...settings, ...msg.settings };
       stage?.setQuality(resolveQuality(settings.quality));
+      fgStage?.setQuality(resolveQuality(settings.quality));
       if (!live.cue) {
         ambientPreset = settings.stageScene;
         stage?.setPreset(ambientPreset);
+        fgStage?.setPreset(ambientPreset);
       }
+      if (settings.foreground !== prevForeground) void applyForeground();
       if (msg.showTitle && !live.showTitle) {
         showTitle = msg.showTitle;
         dom.idleTitle.textContent = showTitle;
@@ -655,6 +772,7 @@ function handleMessage(msg: BusMessage): void {
     case 'scene':
       ambientPreset = msg.preset;
       stage?.setPreset(msg.preset);
+      fgStage?.setPreset(msg.preset);
       stage?.pulse(0.8);
       showSceneLabel(`场景 · ${sceneLabel(msg.preset)}`);
       break;
@@ -685,6 +803,11 @@ async function maybeRebuildStage(): Promise<void> {
   else dom.root.classList.remove('no-gl');
   stage?.setQuality(resolveQuality(settings.quality));
   stage?.setPreset(ambientPreset);
+  if (settings.foreground) {
+    fgStage?.dispose();
+    fgStage = null;
+    void applyForeground();
+  }
 }
 
 function tickClock(): void {
@@ -801,6 +924,7 @@ async function boot(): Promise<void> {
   if (!stage) dom.root.classList.add('no-gl');
   stage?.setQuality(resolveQuality(settings.quality));
   stage?.setPreset(ambientPreset);
+  if (settings.foreground) void applyForeground();
 
   bus.on(handleMessage);
   bus.send({ t: 'output-hello', winId: bus.selfId });
@@ -809,7 +933,10 @@ async function boot(): Promise<void> {
   startStatusLoop();
 
   window.setTimeout(() => dom.boot.classList.add('hide'), 350);
-  window.addEventListener('resize', () => stage?.resize());
+  window.addEventListener('resize', () => {
+    stage?.resize();
+    fgStage?.resize();
+  });
 }
 
 void boot();

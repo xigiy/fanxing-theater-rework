@@ -7,20 +7,21 @@ import {
   WebGLRenderer,
 } from 'three';
 
-import { STAGE_FRAGMENT, STAGE_VERTEX_THREE } from './shader';
+import { FOREGROUND_FRAGMENT, STAGE_FRAGMENT, STAGE_VERTEX_THREE } from './shader';
 import { presetIndex, resolveQuality, type ResolvedQuality, type Stage, type StageCreateOptions } from './stage';
 
 export async function createThreeStage(canvas: HTMLCanvasElement, opts: StageCreateOptions): Promise<Stage> {
+  const isFg = opts.variant === 'foreground';
   const renderer = new WebGLRenderer({
     canvas,
     antialias: false,
-    alpha: false,
+    alpha: isFg,
     stencil: false,
     depth: false,
     powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(window.devicePixelRatio || 1);
-  renderer.setClearColor(0x010204, 1);
+  renderer.setClearColor(isFg ? 0x000000 : 0x010204, isFg ? 0 : 1);
   renderer.outputColorSpace = 'srgb';
 
   const scene = new Scene();
@@ -38,9 +39,10 @@ export async function createThreeStage(canvas: HTMLCanvasElement, opts: StageCre
   const material = new ShaderMaterial({
     uniforms,
     vertexShader: STAGE_VERTEX_THREE,
-    fragmentShader: STAGE_FRAGMENT,
+    fragmentShader: isFg ? FOREGROUND_FRAGMENT : STAGE_FRAGMENT,
     depthTest: false,
     depthWrite: false,
+    transparent: isFg,
   });
 
   const quad = new Mesh(new PlaneGeometry(2, 2), material);

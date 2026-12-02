@@ -178,3 +178,64 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }
 `;
+
+/** 前景遮挡层：透明背景上的漂浮光斑与光带，叠在播放器 / 主内容之上 */
+export const FOREGROUND_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+
+uniform float uTime;
+uniform float uAspect;
+uniform float uPulse;
+uniform float uIntensity;
+uniform float uQuality;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+vec4 orb(vec2 p, vec2 c, float r, vec3 col, float t, float seed, float oct) {
+  float d = length(p - c);
+  float core = smoothstep(r, r * 0.12, d);
+  float halo = smoothstep(r * 1.7, r * 0.35, d);
+  float ang = atan(p.y - c.y, p.x - c.x);
+  float wobble = 0.82 + 0.18 * sin(ang * 3.0 + t * 0.6 + seed * 6.283);
+  float edges = 0.55 + 0.45 * smoothstep(0.02, 0.35, d / max(r, 0.001));
+  float a = (core * 0.42 + halo * 0.16) * wobble * edges;
+  if (oct < 1.5) a *= 0.85;
+  return vec4(col, a);
+}
+
+void main() {
+  vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+  float t = uTime;
+  vec2 drift = vec2(sin(t * 0.16), cos(t * 0.13)) * 0.075;
+  float halfW = max(uAspect * 0.5, 0.001);
+  float oct = uQuality < 0.5 ? 2.0 : 3.0;
+
+  vec4 a = orb(p, vec2(-halfW * 0.86, 0.26) + drift, 0.36, vec3(1.00, 0.62, 0.22), t, 0.10, oct);
+  vec4 b = orb(p, vec2(halfW * 0.92, -0.22) + drift.yx * 0.8, 0.42, vec3(0.10, 0.85, 0.68), t, 0.42, oct);
+  vec4 c = orb(p, vec2(halfW * 0.62, 0.38) - drift * 0.5, 0.24, vec3(0.55, 0.75, 1.00), t, 0.77, oct);
+  vec4 d = orb(p, vec2(-halfW * 0.55, -0.40) - drift.yx * 0.6, 0.20, vec3(1.00, 0.82, 0.55), t, 0.91, oct);
+
+  float alpha = a.a + b.a + c.a + d.a;
+  vec3 rgb = a.rgb * a.a + b.rgb * b.a + c.rgb * c.a + d.rgb * d.a;
+  rgb = alpha > 0.001 ? rgb / alpha : vec3(0.0);
+
+  float streakX = p.x - p.y * 0.62 - 0.12;
+  float streak = exp(-pow(streakX * 2.4, 2.0)) * 0.055;
+  rgb += vec3(1.0, 0.82, 0.55) * streak;
+  alpha += streak;
+
+  float edge = max(abs(p.x) / halfW, abs(p.y) / 0.5);
+  alpha *= mix(0.35, 1.0, smoothstep(0.12, 0.55, edge));
+  alpha += exp(-length(p) * 3.0) * uPulse * 0.06;
+
+  alpha = clamp(alpha, 0.0, 0.82) * (0.45 + 0.55 * uIntensity);
+  rgb = clamp(rgb * (0.6 + 0.4 * uIntensity), 0.0, 1.0);
+
+  gl_FragColor = vec4(rgb, alpha);
+}
+`;

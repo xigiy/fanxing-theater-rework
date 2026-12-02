@@ -71,12 +71,15 @@ export class App {
     outputChip: $('#output-chip') as HTMLDivElement,
     outputText: $('#output-text') as HTMLElement,
     stageKind: $('#stage-kind') as HTMLElement,
+    btnForeground: $('#btn-foreground') as HTMLButtonElement,
+    fgState: $('#fg-state') as HTMLElement,
   };
 
   async init(): Promise<void> {
     await this.load();
     this.bind();
     this.renderAll(true);
+    this.paintForeground();
     this.dom.volume.value = String(Math.round(this.state.settings.volume * 100));
     this.dom.volumeVal.textContent = String(Math.round(this.state.settings.volume * 100));
     bindRangeFill(this.dom.volume);
@@ -365,6 +368,20 @@ export class App {
     this.saveSettings();
     this.renderAll();
     toast(`3D 舞台已切换：${sceneLabel(preset)}`, 'info', 1600);
+  }
+
+  private paintForeground(): void {
+    const on = !!this.state.settings.foreground;
+    this.dom.btnForeground.classList.toggle('active', on);
+    this.dom.fgState.textContent = on ? '开启' : '关闭';
+  }
+
+  private toggleForeground(): void {
+    this.state.settings.foreground = !this.state.settings.foreground;
+    this.saveSettings();
+    this.paintForeground();
+    this.sendSettings();
+    toast(this.state.settings.foreground ? '3D 前景遮挡已开启' : '3D 前景遮挡已关闭', 'ok', 1700);
   }
 
   togglePin(id: string): void {
@@ -777,6 +794,9 @@ export class App {
           break;
         case 'help':
           this.openHelp();
+          break;
+        case 'toggle-foreground':
+          this.toggleForeground();
           break;
         default:
           break;

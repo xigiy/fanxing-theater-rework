@@ -1732,6 +1732,27 @@ input[type="range"]::-moz-range-thumb {
   gap: 7px;
 }
 
+.fg-toggle {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+
+.fg-toggle .fg-state {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+}
+
+.fg-toggle.active {
+  border-color: rgba(255, 180, 58, 0.5);
+  background: rgba(255, 180, 58, 0.1);
+}
+
+.fg-toggle.active .fg-state {
+  color: var(--amber);
+}
+
 .scene-chip {
   display: flex;
   flex-direction: column;

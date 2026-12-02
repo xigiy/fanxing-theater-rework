@@ -7,22 +7,24 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Effect } from '@babylonjs/core/Materials/effect';
 
-import { STAGE_FRAGMENT, STAGE_VERTEX } from './shader';
+import { FOREGROUND_FRAGMENT, STAGE_FRAGMENT, STAGE_VERTEX } from './shader';
 import { presetIndex, resolveQuality, type ResolvedQuality, type Stage, type StageCreateOptions } from './stage';
 
 function registerShaders(): void {
   if (!Effect.ShadersStore['stageCueVertexShader']) Effect.ShadersStore['stageCueVertexShader'] = STAGE_VERTEX;
   if (!Effect.ShadersStore['stageCueFragmentShader']) Effect.ShadersStore['stageCueFragmentShader'] = STAGE_FRAGMENT;
+  if (!Effect.ShadersStore['stageCueFgFragmentShader']) Effect.ShadersStore['stageCueFgFragmentShader'] = FOREGROUND_FRAGMENT;
 }
 
 export async function createBabylonStage(canvas: HTMLCanvasElement, opts: StageCreateOptions): Promise<Stage> {
   registerShaders();
+  const isFg = opts.variant === 'foreground';
 
   const engine = new Engine(
     canvas,
     false,
     {
-      alpha: false,
+      alpha: isFg,
       stencil: false,
       antialias: false,
       preserveDrawingBuffer: false,
@@ -33,7 +35,7 @@ export async function createBabylonStage(canvas: HTMLCanvasElement, opts: StageC
   );
 
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.004, 0.006, 0.01, 1);
+  scene.clearColor = isFg ? new Color4(0, 0, 0, 0) : new Color4(0.004, 0.006, 0.01, 1);
   scene.skipPointerMovePicking = true;
   scene.autoClear = true;
 
@@ -44,13 +46,17 @@ export async function createBabylonStage(canvas: HTMLCanvasElement, opts: StageC
   const material = new ShaderMaterial(
     'stage-material',
     scene,
-    { vertex: 'stageCue', fragment: 'stageCue' },
+    { vertex: 'stageCue', fragment: isFg ? 'stageCueFg' : 'stageCue' },
     {
       attributes: ['position', 'uv'],
       uniforms: ['uTime', 'uAspect', 'uPulse', 'uIntensity', 'uPreset', 'uQuality'],
     },
   );
   material.backFaceCulling = false;
+  if (isFg) {
+    material.alpha = 0.999;
+    material.alphaMode = Engine.ALPHA_COMBINE;
+  }
 
   const quad = CreatePlane('stage-quad', { size: 2 }, scene);
   quad.material = material;
