@@ -1,0 +1,682 @@
+import { getBus } from '../shared/bus';
+import { idb } from '../shared/idb';
+import {
+  DEFAULT_SETTINGS,
+  type BusMessage,
+  type Cue,
+  type LiveState,
+  type Settings,
+  type ScenePreset,
+  type SubtitleState,
+} from '../shared/types';
+import { clamp, formatTime, sceneLabel } from '../shared/media';
+import { createStage, resolveQuality, type Stage } from './stage/stage';
+
+const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
+
+const dom = {
+  root: $('#stage-root') as HTMLDivElement,
+  canvas: $('#gl') as HTMLCanvasElement,
+  media: $('#media') as HTMLDivElement,
+  idle: $('#idle') as HTMLDivElement,
+  idleTitle: $('#idle-title') as HTMLHeadingElement,
+  idleTime: $('#idle-time') as HTMLSpanElement,
+  idleDate: $('#idle-date') as HTMLSpanElement,
+  subtitle: $('#subtitle') as HTMLDivElement,
+  subtitleText: $('#subtitle-text') as HTMLSpanElement,
+  sceneLabel: $('#scene-label') as HTMLDivElement,
+  webhint: $('#webhint') as HTMLDivElement,
+  blackout: $('#blackout') as HTMLDivElement,
+  gate: $('#gate') as HTMLDivElement,
+  hint: $('#hint') as HTMLDivElement,
+  boot: $('#boot') as HTMLDivElement,
+};
+
+const bus = getBus();
+
+let settings: Settings = { ...DEFAULT_SETTINGS };
+let stage: Stage | null = null;
+let live: LiveState = {
+  cue: null,
+  cueIndex: -1,
+  total: 0,
+  playing: false,
+  volume: settings.volume,
+  blackout: false,
+  subtitle: { text: '', visible: false },
+  showTitle: '',
+  transition: 'fade',
+};
+let ambientPreset: ScenePreset = settings.stageScene;
+let lastCueSig = 'none';
+let mediaEl: HTMLMediaElement | null = null;
+let currentLayer: HTMLElement | null = null;
+let pendingPlay: (() => void) | null = null;
+let statusError = '';
+let showTitle = '';
+const layerUrls = new WeakMap<HTMLElement, string[]>();
+const layerMedia = new WeakMap<HTMLElement, HTMLMediaElement>();
+let webHintTimer = 0;
+let sceneLabelTimer = 0;
+
+/* ---------------- 基础工具 ---------------- */
+
+function cueSignature(cue: Cue | null): string {
+  if (!cue) return 'none';
+  return [
+    cue.id,
+    cue.kind,
+    cue.assetKey ?? '',
+    cue.url ?? '',
+    JSON.stringify(cue.options ?? {}),
+    cue.text?.length ?? 0,
+    cue.html?.length ?? 0,
+  ].join('|');
+}
+
+function trackUrl(layer: HTMLElement, url: string): void {
+  const list = layerUrls.get(layer) ?? [];
+  list.push(url);
+  layerUrls.set(layer, list);
+}
+
+async function resolveSource(cue: Cue): Promise<{ src: string; revoke: boolean }> {
+  if (cue.url) return { src: cue.url, revoke: false };
+  if (!cue.assetKey) throw new Error('该环节没有可播放的内容');
+  const blob = await idb.getBlob(cue.assetKey);
+  if (!blob) throw new Error('本机缓存中找不到素材，请重新导入文件夹');
+  return { src: URL.createObjectURL(blob), revoke: true };
+}
+
+function destroyLayer(el: HTMLElement): void {
+  const media = layerMedia.get(el);
+  if (media) {
+    try {
+      media.pause();
+    } catch {
+      /* ignore */
+    }
+    media.removeAttribute('src');
+    try {
+      media.load();
+    } catch {
+      /* ignore */
+    }
+    if (mediaEl === media) mediaEl = null;
+  }
+  for (const url of layerUrls.get(el) ?? []) URL.revokeObjectURL(url);
+  el.remove();
+  if (currentLayer === el) currentLayer = null;
+}
+
+function clearLayers(): void {
+  dom.media.querySelectorAll<HTMLElement>('.layer').forEach((el) => destroyLayer(el));
+  currentLayer = null;
+  mediaEl = null;
+}
+
+function makeLayer(extra: string[] = []): HTMLElement {
+  const el = document.createElement('div');
+  el.className = ['layer', ...extra].filter(Boolean).join(' ');
+  return el;
+}
+
+function activateLayer(layer: HTMLElement, transition: LiveState['transition']): void {
+  dom.media.appendChild(layer);
+  void layer.offsetWidth;
+  const old = currentLayer;
+  currentLayer = layer;
+  if (transition === 'zoom') layer.classList.add('zoom');
+  requestAnimationFrame(() => {
+    layer.classList.add('in');
+  });
+  if (old && old !== layer) {
+    old.classList.remove('in');
+    old.classList.add('out');
+    if (transition === 'cut') window.setTimeout(() => destroyLayer(old), 0);
+    else window.setTimeout(() => destroyLayer(old), 640);
+  }
+}
+
+function waitFor(el: HTMLElement, event: string, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      el.removeEventListener(event, onEvent);
+      el.removeEventListener('error', onError);
+      resolve(ok);
+    };
+    const onEvent = () => finish(true);
+    const onError = () => finish(false);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    el.addEventListener(event, onEvent, { once: true });
+    el.addEventListener('error', onError, { once: true });
+  });
+}
+
+function showGate(): void {
+  dom.gate.classList.add('show');
+}
+
+function hideGate(): void {
+  dom.gate.classList.remove('show');
+}
+
+function tryPlay(el: HTMLMediaElement): void {
+  try {
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        pendingPlay = () => {
+          void el.play().catch(() => undefined);
+        };
+        showGate();
+      });
+    }
+  } catch {
+    showGate();
+  }
+}
+
+function enableAudio(): void {
+  hideGate();
+  const retry = pendingPlay;
+  pendingPlay = null;
+  retry?.();
+  void keepAwake();
+}
+
+function applyPlaying(playing: boolean): void {
+  stage?.setIntensity(playing ? 1 : 0.42);
+  if (!mediaEl) return;
+  if (playing) tryPlay(mediaEl);
+  else mediaEl.pause();
+}
+
+function applyVolume(base: number): void {
+  const cueVolume = live.cue?.options?.volume ?? 1;
+  if (mediaEl) mediaEl.volume = clamp(base * cueVolume, 0, 1);
+}
+
+function applySubtitle(sub: SubtitleState): void {
+  const text = (sub?.text ?? '').trim();
+  dom.subtitleText.textContent = text;
+  const show = !!text && !!sub?.visible && !live.blackout;
+  dom.subtitle.classList.toggle('show', show);
+}
+
+function setBlackout(on: boolean): void {
+  dom.blackout.classList.toggle('on', on);
+  if (settings.pauseOnBlackout) stage?.setPaused(on);
+  else stage?.setPaused(false);
+  dom.idle.classList.toggle('hidden', on || !!live.cue);
+  applySubtitle(live.subtitle);
+}
+
+function showWebHint(text: string): void {
+  window.clearTimeout(webHintTimer);
+  dom.webhint.textContent = text;
+  dom.webhint.classList.add('show');
+  webHintTimer = window.setTimeout(() => dom.webhint.classList.remove('show'), 6500);
+}
+
+function showSceneLabel(text: string): void {
+  window.clearTimeout(sceneLabelTimer);
+  dom.sceneLabel.textContent = text;
+  dom.sceneLabel.classList.add('show');
+  sceneLabelTimer = window.setTimeout(() => dom.sceneLabel.classList.remove('show'), 3200);
+}
+
+function failLayer(message: string): void {
+  statusError = message;
+  const layer = makeLayer(['error-layer']);
+  const card = document.createElement('div');
+  card.className = 'error-card';
+  const tag = document.createElement('b');
+  tag.textContent = 'MEDIA ERROR';
+  const p = document.createElement('div');
+  p.textContent = message;
+  card.append(tag, p);
+  layer.appendChild(card);
+  activateLayer(layer, 'fade');
+  mediaEl = null;
+}
+
+/* ---------------- 渲染各类型环节 ---------------- */
+
+async function renderCue(cue: Cue | null, transition: LiveState['transition']): Promise<void> {
+  statusError = '';
+  if (!cue) {
+    clearLayers();
+    stage?.setPreset(ambientPreset);
+    return;
+  }
+
+  const sig = cueSignature(cue);
+  try {
+    if (cue.kind === 'scene') {
+      clearLayers();
+      ambientPreset = cue.options?.scene ?? settings.stageScene;
+      stage?.setPreset(ambientPreset);
+      stage?.pulse(1.1);
+      showSceneLabel(`场景 · ${sceneLabel(ambientPreset)}`);
+      return;
+    }
+
+    if (cue.kind === 'text') {
+      const layer = makeLayer(['text-layer']);
+      const card = document.createElement('div');
+      card.className = 'text-card';
+      card.textContent = cue.text ?? cue.title ?? '';
+      const len = (cue.text ?? '').length;
+      const size = len < 16 ? '7.2vw' : len < 40 ? '5.2vw' : len < 90 ? '3.8vw' : len < 200 ? '2.8vw' : '2.1vw';
+      card.style.fontSize = `clamp(20px, ${size}, 96px)`;
+      layer.appendChild(card);
+      mediaEl = null;
+      activateLayer(layer, transition);
+      return;
+    }
+
+    if (cue.kind === 'image') {
+      const { src, revoke } = await resolveSource(cue);
+      if (sig !== lastCueSig) {
+        if (revoke) URL.revokeObjectURL(src);
+        return;
+      }
+      const layer = makeLayer();
+      if (revoke) trackUrl(layer, src);
+      const img = document.createElement('img');
+      img.className = `media-img fit-${cue.options?.fit ?? 'contain'}`;
+      img.src = src;
+      img.decoding = 'async';
+      layer.appendChild(img);
+      mediaEl = null;
+      const ok = await waitFor(img, 'load', 2000);
+      if (sig !== lastCueSig) {
+        destroyLayer(layer);
+        return;
+      }
+      if (!ok) {
+        destroyLayer(layer);
+        failLayer('图片加载失败或格式不受支持');
+        return;
+      }
+      activateLayer(layer, transition);
+      return;
+    }
+
+    if (cue.kind === 'video') {
+      const { src, revoke } = await resolveSource(cue);
+      if (sig !== lastCueSig) {
+        if (revoke) URL.revokeObjectURL(src);
+        return;
+      }
+      const layer = makeLayer();
+      if (revoke) trackUrl(layer, src);
+      const video = document.createElement('video');
+      video.className = `media-video fit-${cue.options?.fit ?? 'contain'}`;
+      video.src = src;
+      video.loop = !!cue.options?.loop;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.volume = clamp(live.volume * (cue.options?.volume ?? 1), 0, 1);
+      layer.appendChild(video);
+      layerMedia.set(layer, video);
+      mediaEl = video;
+      video.addEventListener('ended', () => {
+        live = { ...live, playing: false };
+        stage?.setIntensity(0.42);
+      });
+      const canPlay = await waitFor(video, 'loadeddata', 3200);
+      if (sig !== lastCueSig) {
+        destroyLayer(layer);
+        return;
+      }
+      if (!canPlay) {
+        destroyLayer(layer);
+        failLayer('视频加载失败，可能是编码不受支持或文件损坏');
+        return;
+      }
+      activateLayer(layer, transition);
+      if (live.playing) tryPlay(video);
+      return;
+    }
+
+    if (cue.kind === 'audio') {
+      const { src, revoke } = await resolveSource(cue);
+      if (sig !== lastCueSig) {
+        if (revoke) URL.revokeObjectURL(src);
+        return;
+      }
+      const layer = makeLayer(['audio-layer']);
+      if (revoke) trackUrl(layer, src);
+      const audio = document.createElement('audio');
+      audio.src = src;
+      audio.loop = cue.options?.loop ?? true;
+      audio.volume = clamp(live.volume * (cue.options?.volume ?? 1), 0, 1);
+      layer.appendChild(audio);
+      layerMedia.set(layer, audio);
+      mediaEl = audio;
+
+      const card = document.createElement('div');
+      card.className = 'audio-card';
+      const bars = document.createElement('div');
+      bars.className = 'audio-bars';
+      for (let i = 0; i < 7; i++) bars.appendChild(document.createElement('i'));
+      const meta = document.createElement('div');
+      meta.className = 'audio-meta';
+      const kicker = document.createElement('span');
+      kicker.className = 'audio-kicker';
+      kicker.textContent = 'AUDIO · 音频播放中';
+      const title = document.createElement('span');
+      title.className = 'audio-title';
+      title.textContent = cue.title;
+      meta.append(kicker, title);
+      card.append(bars, meta);
+      layer.appendChild(card);
+
+      audio.addEventListener('ended', () => {
+        live = { ...live, playing: false };
+        stage?.setIntensity(0.42);
+      });
+
+      activateLayer(layer, transition);
+      if (live.playing) tryPlay(audio);
+      return;
+    }
+
+    if (cue.kind === 'html' || cue.kind === 'web') {
+      const layer = makeLayer();
+      const iframe = document.createElement('iframe');
+      iframe.className = 'media-frame';
+      iframe.setAttribute('allow', 'autoplay; fullscreen; clipboard-write; encrypted-media');
+      iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-pointer-lock');
+      iframe.referrerPolicy = 'no-referrer';
+      let note = '';
+      if (cue.kind === 'html') {
+        if (cue.html) {
+          iframe.srcdoc = cue.html;
+          note = 'HTML 环节 · 由内联代码渲染';
+        } else if (cue.assetKey) {
+          const blob = await idb.getBlob(cue.assetKey);
+          if (!blob) throw new Error('本机缓存中找不到 HTML 文件');
+          iframe.srcdoc = await blob.text();
+          note = 'HTML 环节 · 单文件渲染（相对路径资源可能不可用）';
+        } else if (cue.url) {
+          iframe.src = cue.url;
+          note = '网页环节 · 若空白，站点可能禁止嵌入';
+        }
+      } else {
+        if (!cue.url) throw new Error('该外链环节没有地址');
+        iframe.src = cue.url;
+        note = '外链环节 · 若空白，站点可能禁止被嵌入';
+      }
+      if (sig !== lastCueSig) return;
+      layer.appendChild(iframe);
+      mediaEl = null;
+      activateLayer(layer, transition);
+      if (note) showWebHint(note);
+      return;
+    }
+  } catch (err) {
+    if (sig !== lastCueSig) return;
+    console.warn('[output] render failed', err);
+    failLayer(err instanceof Error ? err.message : '环节加载失败');
+  }
+}
+
+/* ---------------- 状态应用 ---------------- */
+
+function applyLive(next: LiveState): void {
+  const prev = live;
+  live = next;
+  if (next.showTitle) {
+    showTitle = next.showTitle;
+    dom.idleTitle.textContent = showTitle;
+    document.title = `${showTitle} · 大屏输出`;
+  }
+
+  const sig = cueSignature(next.cue);
+  if (sig !== lastCueSig) {
+    lastCueSig = sig;
+    void renderCue(next.cue, next.transition ?? 'fade');
+    if (next.cue && next.cue.kind !== 'scene') stage?.pulse(0.7);
+  }
+
+  dom.idle.classList.toggle('hidden', !!next.cue || next.blackout);
+
+  if (next.playing !== prev.playing) applyPlaying(next.playing);
+  applyVolume(next.volume);
+  applySubtitle(next.subtitle);
+  if (next.blackout !== prev.blackout) setBlackout(next.blackout);
+}
+
+function handleMessage(msg: BusMessage): void {
+  switch (msg.t) {
+    case 'settings': {
+      const prevRenderer = settings.renderer;
+      settings = { ...settings, ...msg.settings };
+      stage?.setQuality(resolveQuality(settings.quality));
+      if (!live.cue) {
+        ambientPreset = settings.stageScene;
+        stage?.setPreset(ambientPreset);
+      }
+      if (msg.showTitle && !live.showTitle) {
+        showTitle = msg.showTitle;
+        dom.idleTitle.textContent = showTitle;
+      }
+      if (settings.renderer !== prevRenderer) void maybeRebuildStage();
+      setBlackout(live.blackout);
+      break;
+    }
+    case 'live':
+      applyLive(msg.live);
+      break;
+    case 'transport': {
+      if (msg.action === 'toggle') {
+        live = { ...live, playing: !live.playing };
+        applyPlaying(live.playing);
+      } else if (msg.action === 'play') {
+        live = { ...live, playing: true };
+        applyPlaying(true);
+      } else if (msg.action === 'pause') {
+        live = { ...live, playing: false };
+        applyPlaying(false);
+      } else if (msg.action === 'replay') {
+        if (mediaEl) {
+          try {
+            mediaEl.currentTime = 0;
+          } catch {
+            /* ignore */
+          }
+          live = { ...live, playing: true };
+          applyPlaying(true);
+        }
+      } else if (msg.action === 'seek') {
+        if (mediaEl && typeof msg.value === 'number') {
+          try {
+            mediaEl.currentTime = clamp(msg.value, 0, mediaEl.duration || 0);
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+      break;
+    }
+    case 'volume':
+      live = { ...live, volume: msg.value };
+      applyVolume(msg.value);
+      break;
+    case 'blackout':
+      live = { ...live, blackout: msg.on };
+      setBlackout(msg.on);
+      break;
+    case 'subtitle':
+      live = { ...live, subtitle: { text: msg.text, visible: msg.visible } };
+      applySubtitle(live.subtitle);
+      break;
+    case 'scene':
+      ambientPreset = msg.preset;
+      stage?.setPreset(msg.preset);
+      stage?.pulse(0.8);
+      showSceneLabel(`场景 · ${sceneLabel(msg.preset)}`);
+      break;
+    case 'sync-request':
+      bus.send({ t: 'output-hello', winId: bus.selfId });
+      bus.send({ t: 'output-ready', winId: bus.selfId, renderer: stage?.kind ?? 'none' });
+      break;
+    case 'ping':
+      bus.send({ t: 'pong', at: msg.at });
+      break;
+    default:
+      break;
+  }
+}
+
+/* ---------------- 舞台 / 时钟 / 状态 ---------------- */
+
+async function maybeRebuildStage(): Promise<void> {
+  if (!settings.renderer || settings.renderer === 'auto') return;
+  if (stage?.kind === settings.renderer) return;
+  stage?.dispose();
+  stage = await createStage(dom.canvas, {
+    renderer: settings.renderer,
+    quality: settings.quality,
+    preset: ambientPreset,
+  });
+  if (!stage) dom.root.classList.add('no-gl');
+  else dom.root.classList.remove('no-gl');
+  stage?.setQuality(resolveQuality(settings.quality));
+  stage?.setPreset(ambientPreset);
+}
+
+function tickClock(): void {
+  const now = new Date();
+  dom.idleTime.textContent = now.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  dom.idleDate.textContent = now.toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+  });
+}
+
+function startStatusLoop(): void {
+  window.setInterval(() => {
+    const duration = mediaEl && Number.isFinite(mediaEl.duration) ? mediaEl.duration : 0;
+    const time = mediaEl ? mediaEl.currentTime : 0;
+    bus.send({
+      t: 'status',
+      status: {
+        playing: live.playing,
+        time,
+        duration,
+        fps: stage?.fps() ?? 0,
+        renderer: stage?.kind ?? 'none',
+        error: statusError || undefined,
+      },
+    });
+  }, 500);
+}
+
+async function keepAwake(): Promise<void> {
+  try {
+    const wl = (navigator as unknown as { wakeLock?: { request: (type: string) => Promise<unknown> } }).wakeLock;
+    await wl?.request('screen');
+  } catch {
+    /* 不支持则忽略 */
+  }
+}
+
+function setupInput(): void {
+  dom.gate.addEventListener('click', enableAudio);
+  dom.gate.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      enableAudio();
+    }
+  });
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      if (pendingPlay) enableAudio();
+      void keepAwake();
+    },
+    { capture: true },
+  );
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch {
+      /* ignore */
+    }
+  };
+  document.addEventListener('dblclick', () => void toggleFullscreen());
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'f' || e.key === 'F') {
+      e.preventDefault();
+      void toggleFullscreen();
+    }
+  });
+
+  let cursorTimer = 0;
+  const wakeCursor = () => {
+    document.body.classList.remove('hide-cursor');
+    window.clearTimeout(cursorTimer);
+    cursorTimer = window.setTimeout(() => document.body.classList.add('hide-cursor'), 2600);
+  };
+  window.addEventListener('pointermove', wakeCursor);
+  wakeCursor();
+
+  window.setTimeout(() => dom.hint.classList.add('hide'), 7000);
+}
+
+async function boot(): Promise<void> {
+  try {
+    const stored = await idb.get<Settings>('settings');
+    if (stored) settings = { ...DEFAULT_SETTINGS, ...stored };
+  } catch {
+    /* ignore */
+  }
+  ambientPreset = settings.stageScene;
+  dom.idleTitle.textContent = '舞台准备就绪';
+  tickClock();
+  window.setInterval(tickClock, 10_000);
+  setupInput();
+
+  try {
+    stage = await createStage(dom.canvas, {
+      renderer: settings.renderer,
+      quality: settings.quality,
+      preset: ambientPreset,
+    });
+  } catch (err) {
+    console.warn('[output] stage create failed', err);
+  }
+  if (!stage) dom.root.classList.add('no-gl');
+  stage?.setQuality(resolveQuality(settings.quality));
+  stage?.setPreset(ambientPreset);
+
+  bus.on(handleMessage);
+  bus.send({ t: 'output-hello', winId: bus.selfId });
+  bus.send({ t: 'sync-request' });
+  bus.send({ t: 'output-ready', winId: bus.selfId, renderer: stage?.kind ?? 'none' });
+  startStatusLoop();
+
+  window.setTimeout(() => dom.boot.classList.add('hide'), 350);
+  window.addEventListener('resize', () => stage?.resize());
+}
+
+void boot();
+
+// 便于排查：大屏控制台可查看当前状态
+(window as unknown as { __stage?: unknown }).__stage = { get live() { return live; }, get stage() { return stage; } };
