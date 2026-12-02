@@ -1895,190 +1895,6 @@ input[type="range"]::-moz-range-thumb {
 .toast-warn .toast-dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 .toast-error .toast-dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
 
-/* ---------- 悬浮控制页 ---------- */
-.float-window {
-  position: fixed;
-  z-index: 700;
-  display: flex;
-  flex-direction: column;
-  min-width: 280px;
-  min-height: 190px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 180, 58, 0.35);
-  background: #0b0e12;
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-  animation: floatIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.float-window[hidden] {
-  display: none;
-}
-
-@keyframes floatIn {
-  from { opacity: 0; transform: translateY(8px) scale(0.985); }
-  to { opacity: 1; transform: none; }
-}
-
-.float-window.dragging,
-.float-window.resizing {
-  border-color: rgba(255, 180, 58, 0.65);
-  box-shadow: 0 36px 110px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 180, 58, 0.18);
-}
-
-.fw-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  background: linear-gradient(180deg, #191d24, #101318);
-  border-bottom: 1px solid var(--line);
-  cursor: grab;
-  touch-action: none;
-  flex-shrink: 0;
-}
-
-.fw-head:active {
-  cursor: grabbing;
-}
-
-.fw-grip {
-  font-size: 11px;
-  color: var(--dim);
-  padding: 0 2px;
-  user-select: none;
-  letter-spacing: -1px;
-}
-
-.fw-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--dim);
-  flex-shrink: 0;
-}
-
-.fw-dot[data-state="on"] {
-  background: var(--amber);
-  box-shadow: 0 0 8px var(--amber);
-  animation: chipPulse 2s ease-in-out infinite;
-}
-
-.fw-url {
-  flex: 1;
-  min-width: 0;
-  height: 27px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.35);
-  padding: 0 8px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--muted);
-  outline: none;
-}
-
-.fw-url:focus {
-  border-color: rgba(255, 180, 58, 0.5);
-  color: var(--text);
-}
-
-.fw-btn {
-  height: 26px;
-  min-width: 26px;
-  padding: 0 7px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--muted);
-  font-size: 11px;
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  transition: 0.15s ease;
-}
-
-.fw-btn:hover {
-  color: var(--text);
-  border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.fw-btn.fw-stage.on {
-  color: #ffd9a1;
-  border-color: rgba(255, 180, 58, 0.55);
-  background: rgba(255, 180, 58, 0.14);
-}
-
-.fw-btn.fw-close:hover {
-  color: #ff8f84;
-  border-color: rgba(255, 69, 58, 0.45);
-  background: rgba(255, 69, 58, 0.1);
-}
-
-.fw-body {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  background: #05070a;
-}
-
-.fw-body iframe {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  display: block;
-  background: #fff;
-}
-
-.fw-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-  padding: 18px;
-}
-
-.fw-empty[hidden] {
-  display: none;
-}
-
-.fw-empty-kicker {
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.2em;
-  color: var(--amber);
-}
-
-.fw-empty p {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.7;
-  color: var(--dim);
-}
-
-.fw-empty-note {
-  font-size: 9px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.26);
-  max-width: 280px;
-}
-
-.fw-resize {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 18px;
-  height: 18px;
-  cursor: nwse-resize;
-  touch-action: none;
-  background: linear-gradient(135deg, transparent 0 50%, rgba(255, 180, 58, 0.5) 50% 62%, transparent 62%);
-}
-
 /* ---------- 弹窗 ---------- */
 .modal-open {
   overflow: hidden;
@@ -2744,6 +2560,18 @@ body.dropping::after {
   pointer-events: none;
 }
 
+/* 内嵌在大屏悬浮窗中的控制台：收紧留白 */
+:where(body.embed) .workspace {
+  grid-template-columns: 300px minmax(0, 1fr) 292px;
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+
+:where(body.embed) .topbar {
+  gap: 14px;
+  padding: 10px 14px;
+}
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 1440px) {
   .workspace {
@@ -2797,7 +2625,6 @@ body.dropping::after {
   }
   .top-actions { margin-left: auto; }
   .top-btns .btn.ghost { display: none; }
-  .top-btns .btn.ghost[data-act="float"] { display: inline-flex; }
   .workspace {
     grid-template-columns: 1fr;
     grid-template-areas:

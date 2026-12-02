@@ -29,26 +29,41 @@
 
       <div id="subtitle" class="subtitle"><span id="subtitle-text"></span></div>
 
-      <div id="float-stage" class="float-stage" hidden>
-        <iframe
-          id="float-frame"
-          title="大屏悬浮窗"
-          allow="autoplay; fullscreen; clipboard-write; encrypted-media"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
-          referrerpolicy="no-referrer"
-        ></iframe>
-      </div>
       <div id="scene-label" class="scene-label"></div>
       <div id="webhint" class="webhint"></div>
 
       <div id="blackout" class="blackout"></div>
+
+      <div id="console-float" class="console-float" hidden>
+        <div class="cf-head" id="cf-head" title="拖动移动">
+          <span class="cf-grip">⠿</span>
+          <span class="cf-dot"></span>
+          <span class="cf-title">控制台</span>
+          <button type="button" class="cf-btn" id="cf-reload" title="重新载入控制台">↻</button>
+          <button type="button" class="cf-btn cf-close" id="cf-close" title="关闭悬浮窗">×</button>
+        </div>
+        <div class="cf-body">
+          <iframe
+            id="cf-frame"
+            title="悬浮控制台"
+            allow="autoplay; fullscreen; clipboard-write; encrypted-media"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
+            referrerpolicy="no-referrer"
+          ></iframe>
+        </div>
+        <div class="cf-resize" id="cf-resize" title="拖动缩放"></div>
+      </div>
+
+      <button type="button" id="console-toggle" class="console-toggle" title="打开 / 关闭悬浮控制台（C）">
+        <span class="ct-icon">◧</span><span>控制台</span>
+      </button>
 
       <div id="gate" class="gate" role="button" tabindex="0">
         <span class="gate-icon">◉</span>
         <span>点击大屏启用声音与自动播放</span>
       </div>
 
-      <div id="hint" class="hint">双击全屏 · F 全屏 · 记得把窗口拖到第二块屏幕</div>
+      <div id="hint" class="hint">双击全屏 · F 全屏 · C 悬浮控制台 · 记得把窗口拖到第二块屏幕</div>
 
       <div id="boot" class="boot">
         <div class="boot-mark">CUE</div>

@@ -3,7 +3,6 @@ import type {
   BusMessage,
   Cue,
   CueKind,
-  FloatFrameState,
   LiveState,
   OutputStatus,
   ScenePreset,
@@ -47,16 +46,6 @@ export class App {
   private settingsTimer = 0;
   private lastScrollCursor: string | null = null;
   private lastStatusPaint = 0;
-  private float: FloatFrameState = {
-    url: '',
-    visible: false,
-    onStage: false,
-    x: 29,
-    y: 11,
-    w: 42,
-    h: 48,
-  };
-  private floatSaveTimer = 0;
 
   private dom = {
     app: $('#app') as HTMLDivElement,
@@ -82,23 +71,11 @@ export class App {
     outputChip: $('#output-chip') as HTMLDivElement,
     outputText: $('#output-text') as HTMLElement,
     stageKind: $('#stage-kind') as HTMLElement,
-    floatWindow: $('#float-window') as HTMLDivElement,
-    floatHead: $('#fw-head') as HTMLDivElement,
-    floatUrl: $('#fw-url') as HTMLInputElement,
-    floatFrame: $('#fw-frame') as HTMLIFrameElement,
-    floatEmpty: $('#fw-empty') as HTMLDivElement,
-    floatDot: $('#fw-dot') as HTMLSpanElement,
-    floatStageBtn: $('#fw-stage') as HTMLButtonElement,
-    floatReload: $('#fw-reload') as HTMLButtonElement,
-    floatClose: $('#fw-close') as HTMLButtonElement,
-    floatResize: $('#fw-resize') as HTMLDivElement,
   };
 
   async init(): Promise<void> {
     await this.load();
     this.bind();
-    this.bindFloat();
-    this.applyFloat();
     this.renderAll(true);
     this.dom.volume.value = String(Math.round(this.state.settings.volume * 100));
     this.dom.volumeVal.textContent = String(Math.round(this.state.settings.volume * 100));
@@ -128,14 +105,6 @@ export class App {
       console.warn('[load] show', err);
     }
     await this.reloadAssets();
-    try {
-      const storedFloat = await idb.get<FloatFrameState>(KV_KEYS.floatFrame);
-      if (storedFloat && typeof storedFloat.url === 'string') {
-        this.float = { ...this.float, ...storedFloat };
-      }
-    } catch (err) {
-      console.warn('[load] float frame', err);
-    }
   }
 
   private async reloadAssets(): Promise<void> {
@@ -701,7 +670,6 @@ export class App {
         }
         this.sendSettings();
         this.pushLive();
-        this.sendFloat();
         break;
       case 'output-ready':
         this.state.outputOpen = true;
@@ -724,185 +692,6 @@ export class App {
     if (status.renderer && status.renderer !== 'none') this.state.outputRenderer = status.renderer;
     this.paintStatus();
     this.renderChrome();
-  }
-
-  /* ---------------- 悬浮控制页 ---------------- */
-
-  private saveFloat(): void {
-    window.clearTimeout(this.floatSaveTimer);
-    this.floatSaveTimer = window.setTimeout(() => {
-      void idb.set(KV_KEYS.floatFrame, this.float);
-    }, 200);
-  }
-
-  private sendFloat(): void {
-    this.bus.send({ t: 'float', state: this.float.url ? { ...this.float } : null });
-  }
-
-  private applyFloatGeometryOnly(): void {
-    const f = this.float;
-    const win = this.dom.floatWindow;
-    win.style.left = `${f.x}%`;
-    win.style.top = `${f.y}%`;
-    win.style.width = `${f.w}%`;
-    win.style.height = `${f.h}%`;
-  }
-
-  private paintFloatChrome(): void {
-    const on = this.float.onStage;
-    this.dom.floatStageBtn.classList.toggle('on', on);
-    this.dom.floatStageBtn.textContent = on ? '已上大屏' : '上大屏';
-    this.dom.floatDot.dataset.state = on ? 'on' : 'off';
-  }
-
-  applyFloat(): void {
-    const f = this.float;
-    this.dom.floatWindow.hidden = !f.visible;
-    this.dom.floatUrl.value = f.url;
-    this.applyFloatGeometryOnly();
-    if (f.visible && f.url) {
-      if (this.dom.floatFrame.getAttribute('src') !== f.url) {
-        this.dom.floatFrame.src = f.url;
-      }
-      this.dom.floatFrame.hidden = false;
-      this.dom.floatEmpty.hidden = true;
-    } else if (f.visible) {
-      this.dom.floatFrame.hidden = true;
-      this.dom.floatEmpty.hidden = false;
-    }
-    this.paintFloatChrome();
-  }
-
-  openFloat(): void {
-    this.float.visible = true;
-    this.applyFloat();
-    this.saveFloat();
-    if (this.float.url) this.sendFloat();
-    else window.setTimeout(() => this.dom.floatUrl.focus(), 30);
-  }
-
-  closeFloat(): void {
-    this.float.visible = false;
-    this.float.onStage = false;
-    this.dom.floatWindow.hidden = true;
-    this.dom.floatFrame.src = 'about:blank';
-    this.dom.floatFrame.hidden = true;
-    this.dom.floatEmpty.hidden = false;
-    this.paintFloatChrome();
-    this.saveFloat();
-    this.sendFloat();
-  }
-
-  loadFloatUrl(raw?: string): void {
-    let url = (raw ?? this.dom.floatUrl.value).trim();
-    if (!url) {
-      toast('先输入一个网页地址', 'warn', 2000);
-      return;
-    }
-    if (!/^https?:\/\//i.test(url)) {
-      url = /^(localhost|127\.|0\.0\.0\.0)/i.test(url) ? `http://${url}` : `https://${url}`;
-    }
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('protocol');
-    } catch {
-      toast('地址格式不正确，需要 http(s) 网页地址', 'warn', 2600);
-      return;
-    }
-    this.float.url = url;
-    this.float.visible = true;
-    this.dom.floatUrl.value = url;
-    this.dom.floatFrame.src = url;
-    this.dom.floatFrame.hidden = false;
-    this.dom.floatEmpty.hidden = true;
-    this.dom.floatWindow.hidden = false;
-    this.applyFloatGeometryOnly();
-    this.paintFloatChrome();
-    this.saveFloat();
-    if (this.float.onStage) this.sendFloat();
-  }
-
-  reloadFloat(): void {
-    if (!this.float.url) {
-      toast('还没有载入页面', 'warn', 1800);
-      return;
-    }
-    const url = this.float.url;
-    this.dom.floatFrame.src = 'about:blank';
-    window.setTimeout(() => {
-      this.dom.floatFrame.src = url;
-    }, 60);
-  }
-
-  toggleFloatStage(): void {
-    if (!this.float.url) {
-      toast('先载入一个页面，再同步到大屏', 'warn', 2200);
-      return;
-    }
-    this.float.onStage = !this.float.onStage;
-    this.paintFloatChrome();
-    this.saveFloat();
-    this.sendFloat();
-    toast(this.float.onStage ? '悬浮页已同步到大屏' : '悬浮页已从大屏移除', 'ok', 1800);
-  }
-
-  private bindFloat(): void {
-    this.dom.floatUrl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        this.loadFloatUrl();
-      }
-    });
-    this.dom.floatReload.addEventListener('click', () => this.reloadFloat());
-    this.dom.floatStageBtn.addEventListener('click', () => this.toggleFloatStage());
-    this.dom.floatClose.addEventListener('click', () => this.closeFloat());
-
-    const startDrag = (e: PointerEvent, mode: 'move' | 'resize') => {
-      if (!this.float.visible) return;
-      e.preventDefault();
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const start = { ...this.float };
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
-      const minW = Math.max(22, (300 / vw) * 100);
-      const minH = Math.max(16, (190 / vh) * 100);
-      const frame = this.dom.floatFrame;
-      const prevPE = frame.style.pointerEvents;
-      frame.style.pointerEvents = 'none';
-      this.dom.floatWindow.classList.add(mode === 'move' ? 'dragging' : 'resizing');
-      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-
-      const onMove = (ev: PointerEvent) => {
-        const dx = ((ev.clientX - startX) / vw) * 100;
-        const dy = ((ev.clientY - startY) / vh) * 100;
-        if (mode === 'move') {
-          this.float.x = clamp(start.x + dx, 0, 100 - start.w);
-          this.float.y = clamp(start.y + dy, 0, 100 - start.h);
-        } else {
-          this.float.w = clamp(start.w + dx, minW, 100 - start.x);
-          this.float.h = clamp(start.h + dy, minH, 100 - start.y);
-        }
-        this.applyFloatGeometryOnly();
-      };
-      const onUp = () => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onUp);
-        frame.style.pointerEvents = prevPE;
-        this.dom.floatWindow.classList.remove('dragging', 'resizing');
-        this.saveFloat();
-      };
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onUp);
-    };
-
-    this.dom.floatHead.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button, input')) return;
-      startDrag(e, 'move');
-    });
-    this.dom.floatResize.addEventListener('pointerdown', (e) => startDrag(e, 'resize'));
   }
 
   /* ---------------- 事件绑定 ---------------- */
@@ -988,9 +777,6 @@ export class App {
           break;
         case 'help':
           this.openHelp();
-          break;
-        case 'float':
-          this.openFloat();
           break;
         default:
           break;
@@ -1220,6 +1006,10 @@ export class App {
 }
 
 export function bootApp(): void {
+  if (new URLSearchParams(location.search).has('embed')) {
+    document.body.classList.add('embed');
+    document.querySelector<HTMLElement>('[data-act="open-output"]')?.remove();
+  }
   const app = new App();
   void app.init();
   (window as unknown as { __app?: App }).__app = app;

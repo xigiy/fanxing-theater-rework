@@ -27,8 +27,13 @@ const dom = {
   sceneLabel: $('#scene-label') as HTMLDivElement,
   webhint: $('#webhint') as HTMLDivElement,
   blackout: $('#blackout') as HTMLDivElement,
-  floatStage: $('#float-stage') as HTMLDivElement,
-  floatFrame: $('#float-frame') as HTMLIFrameElement,
+  consoleFloat: $('#console-float') as HTMLDivElement,
+  consoleHead: $('#cf-head') as HTMLDivElement,
+  consoleFrame: $('#cf-frame') as HTMLIFrameElement,
+  consoleReload: $('#cf-reload') as HTMLButtonElement,
+  consoleClose: $('#cf-close') as HTMLButtonElement,
+  consoleResize: $('#cf-resize') as HTMLDivElement,
+  consoleToggle: $('#console-toggle') as HTMLButtonElement,
   gate: $('#gate') as HTMLDivElement,
   hint: $('#hint') as HTMLDivElement,
   boot: $('#boot') as HTMLDivElement,
@@ -60,7 +65,11 @@ const layerUrls = new WeakMap<HTMLElement, string[]>();
 const layerMedia = new WeakMap<HTMLElement, HTMLMediaElement>();
 let webHintTimer = 0;
 let sceneLabelTimer = 0;
-let floatUrl = '';
+
+/* 悬浮控制台：在输出页面内浮一个内嵌控制页的 iframe */
+const CONSOLE_KEY = 'stage-cue-console-float';
+let consoleGeo = { x: 17, y: 9, w: 66, h: 82 };
+let consoleLoaded = false;
 
 /* ---------------- 基础工具 ---------------- */
 
@@ -226,34 +235,126 @@ function showWebHint(text: string): void {
   webHintTimer = window.setTimeout(() => dom.webhint.classList.remove('show'), 6500);
 }
 
-function applyFloatFrame(state: import('../shared/types').FloatFrameState | null): void {
-  if (!state || !state.onStage || !state.url) {
-    dom.floatStage.hidden = true;
-    return;
-  }
+/* ---------------- 悬浮控制台 ---------------- */
+
+function loadConsoleGeo(): void {
   try {
-    const parsed = new URL(state.url, location.href);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      dom.floatStage.hidden = true;
-      return;
+    const raw = localStorage.getItem(CONSOLE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw) as Partial<typeof consoleGeo>;
+    if (typeof saved.x === 'number' && typeof saved.y === 'number') {
+      consoleGeo = {
+        x: clamp(saved.x, 0, 92),
+        y: clamp(saved.y, 0, 92),
+        w: clamp(saved.w ?? consoleGeo.w, 18, 100 - clamp(saved.x, 0, 92)),
+        h: clamp(saved.h ?? consoleGeo.h, 18, 100 - clamp(saved.y, 0, 92)),
+      };
     }
   } catch {
-    dom.floatStage.hidden = true;
-    return;
+    /* ignore */
   }
-  const x = clamp(state.x, 0, 100);
-  const y = clamp(state.y, 0, 100);
-  const w = clamp(state.w, 5, 100 - x);
-  const h = clamp(state.h, 5, 100 - y);
-  dom.floatStage.style.left = `${x}%`;
-  dom.floatStage.style.top = `${y}%`;
-  dom.floatStage.style.width = `${w}%`;
-  dom.floatStage.style.height = `${h}%`;
-  if (floatUrl !== state.url) {
-    floatUrl = state.url;
-    dom.floatFrame.src = state.url;
+}
+
+function saveConsoleGeo(): void {
+  try {
+    localStorage.setItem(CONSOLE_KEY, JSON.stringify(consoleGeo));
+  } catch {
+    /* ignore */
   }
-  dom.floatStage.hidden = false;
+}
+
+function applyConsoleGeo(): void {
+  const { x, y, w, h } = consoleGeo;
+  dom.consoleFloat.style.left = `${x}%`;
+  dom.consoleFloat.style.top = `${y}%`;
+  dom.consoleFloat.style.width = `${w}%`;
+  dom.consoleFloat.style.height = `${h}%`;
+}
+
+function openConsole(): void {
+  if (!consoleLoaded) {
+    consoleLoaded = true;
+    dom.consoleFrame.src = new URL('index.html?embed=1', location.href).href;
+  }
+  applyConsoleGeo();
+  dom.consoleFloat.hidden = false;
+  dom.consoleToggle.classList.add('on');
+}
+
+function closeConsole(): void {
+  dom.consoleFloat.hidden = true;
+  dom.consoleToggle.classList.remove('on');
+}
+
+function toggleConsole(): void {
+  if (dom.consoleFloat.hidden) openConsole();
+  else closeConsole();
+}
+
+function reloadConsole(): void {
+  const src = dom.consoleFrame.src;
+  dom.consoleFrame.src = 'about:blank';
+  window.setTimeout(() => {
+    dom.consoleFrame.src = src;
+  }, 60);
+}
+
+function bindConsoleFloat(): void {
+  dom.consoleToggle.addEventListener('click', () => toggleConsole());
+  dom.consoleClose.addEventListener('click', () => closeConsole());
+  dom.consoleReload.addEventListener('click', () => reloadConsole());
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'c' && e.key !== 'C') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    toggleConsole();
+  });
+
+  const startDrag = (e: PointerEvent, mode: 'move' | 'resize') => {
+    if (dom.consoleFloat.hidden) return;
+    e.preventDefault();
+    const start = { ...consoleGeo };
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const vw = Math.max(1, window.innerWidth);
+    const vh = Math.max(1, window.innerHeight);
+    const minW = (320 / vw) * 100;
+    const minH = (240 / vh) * 100;
+    const prevPE = dom.consoleFrame.style.pointerEvents;
+    dom.consoleFrame.style.pointerEvents = 'none';
+    dom.consoleFloat.classList.add(mode === 'move' ? 'dragging' : 'resizing');
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ((ev.clientX - startX) / vw) * 100;
+      const dy = ((ev.clientY - startY) / vh) * 100;
+      if (mode === 'move') {
+        consoleGeo.x = clamp(start.x + dx, 0, 100 - start.w);
+        consoleGeo.y = clamp(start.y + dy, 0, 100 - start.h);
+      } else {
+        consoleGeo.w = clamp(start.w + dx, minW, 100 - start.x);
+        consoleGeo.h = clamp(start.h + dy, minH, 100 - start.y);
+      }
+      applyConsoleGeo();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      dom.consoleFrame.style.pointerEvents = prevPE;
+      dom.consoleFloat.classList.remove('dragging', 'resizing');
+      saveConsoleGeo();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  dom.consoleHead.addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    startDrag(e, 'move');
+  });
+  dom.consoleResize.addEventListener('pointerdown', (e) => startDrag(e, 'resize'));
 }
 
 function showSceneLabel(text: string): void {
@@ -557,9 +658,6 @@ function handleMessage(msg: BusMessage): void {
       stage?.pulse(0.8);
       showSceneLabel(`场景 · ${sceneLabel(msg.preset)}`);
       break;
-    case 'float':
-      applyFloatFrame(msg.state);
-      break;
     case 'sync-request':
       bus.send({ t: 'output-hello', winId: bus.selfId });
       bus.send({ t: 'output-ready', winId: bus.selfId, renderer: stage?.kind ?? 'none' });
@@ -688,6 +786,8 @@ async function boot(): Promise<void> {
   tickClock();
   window.setInterval(tickClock, 10_000);
   setupInput();
+  loadConsoleGeo();
+  bindConsoleFloat();
 
   try {
     stage = await createStage(dom.canvas, {

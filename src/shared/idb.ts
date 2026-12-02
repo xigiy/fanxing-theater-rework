@@ -105,7 +105,6 @@ export const KV_KEYS = {
   show: 'show',
   settings: 'settings',
   lastImport: 'last-import',
-  floatFrame: 'float-frame',
 } as const;
 
 import type { AssetMeta } from './types';

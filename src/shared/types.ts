@@ -76,18 +76,6 @@ export interface SubtitleState {
   visible: boolean;
 }
 
-/** 控制台悬浮 iframe 窗口：位置尺寸均为视口百分比 */
-export interface FloatFrameState {
-  url: string;
-  visible: boolean;
-  /** 是否同步显示在大屏上 */
-  onStage: boolean;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 export interface LiveState {
   cue: Cue | null;
   /** 当前 cue 在原节目单中的序号（用于插播时展示），无则 -1 */
@@ -125,7 +113,6 @@ export type BusMessage =
   | { t: 'blackout'; on: boolean }
   | { t: 'subtitle'; text: string; visible: boolean }
   | { t: 'scene'; preset: ScenePreset }
-  | { t: 'float'; state: FloatFrameState | null }
   | { t: 'status'; status: OutputStatus }
   | { t: 'ping'; at: number }
   | { t: 'pong'; at: number };
