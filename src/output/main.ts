@@ -27,6 +27,8 @@ const dom = {
   sceneLabel: $('#scene-label') as HTMLDivElement,
   webhint: $('#webhint') as HTMLDivElement,
   blackout: $('#blackout') as HTMLDivElement,
+  floatStage: $('#float-stage') as HTMLDivElement,
+  floatFrame: $('#float-frame') as HTMLIFrameElement,
   gate: $('#gate') as HTMLDivElement,
   hint: $('#hint') as HTMLDivElement,
   boot: $('#boot') as HTMLDivElement,
@@ -58,6 +60,7 @@ const layerUrls = new WeakMap<HTMLElement, string[]>();
 const layerMedia = new WeakMap<HTMLElement, HTMLMediaElement>();
 let webHintTimer = 0;
 let sceneLabelTimer = 0;
+let floatUrl = '';
 
 /* ---------------- 基础工具 ---------------- */
 
@@ -221,6 +224,36 @@ function showWebHint(text: string): void {
   dom.webhint.textContent = text;
   dom.webhint.classList.add('show');
   webHintTimer = window.setTimeout(() => dom.webhint.classList.remove('show'), 6500);
+}
+
+function applyFloatFrame(state: import('../shared/types').FloatFrameState | null): void {
+  if (!state || !state.onStage || !state.url) {
+    dom.floatStage.hidden = true;
+    return;
+  }
+  try {
+    const parsed = new URL(state.url, location.href);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      dom.floatStage.hidden = true;
+      return;
+    }
+  } catch {
+    dom.floatStage.hidden = true;
+    return;
+  }
+  const x = clamp(state.x, 0, 100);
+  const y = clamp(state.y, 0, 100);
+  const w = clamp(state.w, 5, 100 - x);
+  const h = clamp(state.h, 5, 100 - y);
+  dom.floatStage.style.left = `${x}%`;
+  dom.floatStage.style.top = `${y}%`;
+  dom.floatStage.style.width = `${w}%`;
+  dom.floatStage.style.height = `${h}%`;
+  if (floatUrl !== state.url) {
+    floatUrl = state.url;
+    dom.floatFrame.src = state.url;
+  }
+  dom.floatStage.hidden = false;
 }
 
 function showSceneLabel(text: string): void {
@@ -523,6 +556,9 @@ function handleMessage(msg: BusMessage): void {
       stage?.setPreset(msg.preset);
       stage?.pulse(0.8);
       showSceneLabel(`场景 · ${sceneLabel(msg.preset)}`);
+      break;
+    case 'float':
+      applyFloatFrame(msg.state);
       break;
     case 'sync-request':
       bus.send({ t: 'output-hello', winId: bus.selfId });

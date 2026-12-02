@@ -463,6 +463,13 @@ export function openHelpDialog(_app: App): void {
     </section>
 
     <section class="help-section">
+      <h4>悬浮控制页</h4>
+      <p>点击顶栏「悬浮窗」，粘贴网页地址并回车。窗口会悬浮在主场景上，可拖动标题栏移动、右下角缩放，位置会自动记住。</p>
+      <p>点窗口里的「上大屏」可把同一个页面同步到输出端；再点「已上大屏」取消。适合把互动后台、数据面板、点歌/抽奖页面浮在舞台上操作。</p>
+      <p class="tiny muted">注意：不少站点（微信、B 站等）会禁止被 iframe 嵌入，表现为空白。此时请改用图片、本地 HTML 或 3D 场景。</p>
+    </section>
+
+    <section class="help-section">
       <h4>文件夹约定</h4>
       <p>按子文件夹自动分组，文件名自动生成标题；可在根目录放一个 <code>show.json</code> 精细控制顺序与信息。</p>
       <pre class="code-block">2026-新年晚会/

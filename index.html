@@ -35,6 +35,7 @@
             <span class="chip-dot"></span><span id="output-text">大屏未连接</span>
           </div>
           <div class="top-btns">
+            <button class="btn ghost" data-act="float" title="打开悬浮控制页">悬浮窗</button>
             <button class="btn ghost" data-act="help" title="使用说明">帮助</button>
             <button class="btn ghost" data-act="settings" title="渲染与缓存设置">设置</button>
             <button class="btn ghost" data-act="import" title="导入素材文件夹">导入文件夹</button>
@@ -140,6 +141,32 @@
           </div>
         </aside>
       </main>
+    </div>
+
+    <div class="float-window" id="float-window" hidden>
+      <div class="fw-head" id="fw-head">
+        <span class="fw-grip" title="拖动">⠿</span>
+        <span class="fw-dot" id="fw-dot"></span>
+        <input id="fw-url" class="fw-url" placeholder="粘贴控制页地址，Enter 载入" spellcheck="false" />
+        <button type="button" class="fw-btn" id="fw-reload" title="刷新页面">↻</button>
+        <button type="button" class="fw-btn fw-stage" id="fw-stage" title="同步显示在大屏">上大屏</button>
+        <button type="button" class="fw-btn fw-close" id="fw-close" title="关闭悬浮窗">×</button>
+      </div>
+      <div class="fw-body">
+        <div class="fw-empty" id="fw-empty">
+          <span class="fw-empty-kicker">IFRAME / 悬浮控制页</span>
+          <p>输入一个网页地址，它会悬浮在主场景上。<br />拖动标题栏移动，右下角缩放。</p>
+          <span class="fw-empty-note">部分站点禁止被嵌入，若空白请换用图片 / 本地 HTML / 3D 场景</span>
+        </div>
+        <iframe
+          id="fw-frame"
+          title="悬浮控制页"
+          hidden
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
+          referrerpolicy="no-referrer"
+        ></iframe>
+      </div>
+      <div class="fw-resize" id="fw-resize" title="拖动缩放"></div>
     </div>
 
     <div id="modal-root"></div>
