@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080a" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d10'/%3E%3Crect x='10' y='10' width='44' height='44' rx='7' fill='none' stroke='%23ffb43a' stroke-width='2'/%3E%3Ctext x='32' y='39' font-family='monospace' font-size='13' fill='%23ffb43a' text-anchor='middle'%3ECUE%3C/text%3E%3C/svg%3E"
+    />
+    <title>幕控 · 舞台播控台</title>
+    <script type="module" crossorigin src="./assets/main-3x-VNJqW.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/preload-helper-DtmfoT77.js">
+    <link rel="stylesheet" crossorigin href="./assets/main-kmkY8fyY.css">
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark"><span>CUE</span><i></i></div>
+          <div class="brand-text">
+            <strong>幕控</strong>
+            <span>STAGE CUE / 文件夹驱动</span>
+          </div>
+        </div>
+
+        <div class="show-title-wrap">
+          <span class="eyebrow">CURRENT SHOW / 当前节目</span>
+          <h1 id="show-title" contenteditable="true" spellcheck="false">未命名演出</h1>
+        </div>
+
+        <div class="top-actions">
+          <div class="chip" id="storage-chip" title="本机 IndexedDB 缓存占用">
+            <span class="chip-dot"></span><span id="storage-text">本地缓存 —</span>
+          </div>
+          <div class="chip" id="output-chip" data-state="off" title="大屏窗口连接状态">
+            <span class="chip-dot"></span><span id="output-text">大屏未连接</span>
+          </div>
+          <div class="top-btns">
+            <button class="btn ghost" data-act="float" title="打开悬浮控制页">悬浮窗</button>
+            <button class="btn ghost" data-act="help" title="使用说明">帮助</button>
+            <button class="btn ghost" data-act="settings" title="渲染与缓存设置">设置</button>
+            <button class="btn ghost" data-act="import" title="导入素材文件夹">导入文件夹</button>
+            <button class="btn primary" data-act="open-output">打开大屏 ↗</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel list-panel">
+          <div class="panel-head">
+            <div class="panel-titles">
+              <span class="eyebrow">CUE LIST</span>
+              <h2>节目单 <em id="cue-count">0</em></h2>
+            </div>
+            <div class="panel-tools">
+              <button class="icon-btn" id="btn-sort" data-act="sort-mode" title="排序模式：显示上下移动按钮">⇅</button>
+              <button class="icon-btn" data-act="insert" title="插入临时环节">＋</button>
+            </div>
+          </div>
+          <div class="cue-scroll" id="cue-list"></div>
+          <div class="list-foot">
+            <button class="btn ghost wide" data-act="demo">载入演示节目单</button>
+            <button class="btn ghost wide" data-act="import">导入素材文件夹</button>
+          </div>
+        </section>
+
+        <section class="stage-col">
+          <div class="on-air" id="on-air"></div>
+
+          <div class="next-wrap">
+            <div class="next-card" id="next-card"></div>
+          </div>
+
+          <div class="transport" id="transport">
+            <button class="tr-btn t-blackout" id="btn-blackout" data-act="blackout">
+              <span class="tr-k">黑屏</span>
+              <span class="tr-h">B</span>
+            </button>
+            <button class="tr-btn t-prev" data-act="prev">
+              <span class="tr-k">上一条</span>
+              <span class="tr-h">←</span>
+            </button>
+            <button class="go-btn t-go" data-act="next">
+              <span class="go-k">下一条</span>
+              <span class="go-h">SPACE</span>
+            </button>
+            <button class="tr-btn t-replay" data-act="replay">
+              <span class="tr-k">重播</span>
+              <span class="tr-h">R</span>
+            </button>
+            <button class="tr-btn t-play" id="btn-play" data-act="play">
+              <span class="tr-k" id="play-label">播放</span>
+              <span class="tr-h">P</span>
+            </button>
+            <div class="vol">
+              <div class="vol-top"><span>AUX / 音量</span><span id="volume-val">90</span></div>
+              <input id="volume" type="range" min="0" max="100" step="1" value="90" />
+            </div>
+            <div class="timecode">
+              <span id="tc-time">00:00</span>
+              <span class="tc-dot">/</span>
+              <span id="tc-dur">00:00</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel side-panel">
+          <div class="panel-head">
+            <div class="panel-titles">
+              <span class="eyebrow">QUICK GRID</span>
+              <h2>快捷素材</h2>
+            </div>
+            <div class="panel-tools">
+              <button class="icon-btn" data-act="insert" title="插入临时环节">＋</button>
+            </div>
+          </div>
+          <div class="quick-grid" id="quick-grid"></div>
+
+          <div class="side-divider"></div>
+
+          <div class="side-block">
+            <div class="side-block-head">
+              <span class="eyebrow">SUBTITLE / 字幕 · 歌词</span>
+              <span class="tiny" id="subtitle-state">未上屏</span>
+            </div>
+            <textarea id="subtitle-input" rows="3" placeholder="输入字幕或歌词，Ctrl/⌘ + Enter 上屏"></textarea>
+            <div class="row gap">
+              <button class="btn primary" data-act="subtitle-show">上屏</button>
+              <button class="btn ghost" data-act="subtitle-hide">下屏</button>
+            </div>
+          </div>
+
+          <div class="side-divider"></div>
+
+          <div class="side-block">
+            <div class="side-block-head">
+              <span class="eyebrow">3D STAGE / 装饰舞台</span>
+              <span class="tiny" id="stage-kind">自动</span>
+            </div>
+            <div class="scene-picker" id="scene-picker"></div>
+            <p class="tiny muted">仅大屏输出端渲染 3D 装饰；控制台保持轻量。</p>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <div class="float-window" id="float-window" hidden>
+      <div class="fw-head" id="fw-head">
+        <span class="fw-grip" title="拖动">⠿</span>
+        <span class="fw-dot" id="fw-dot"></span>
+        <input id="fw-url" class="fw-url" placeholder="粘贴控制页地址，Enter 载入" spellcheck="false" />
+        <button type="button" class="fw-btn" id="fw-reload" title="刷新页面">↻</button>
+        <button type="button" class="fw-btn fw-stage" id="fw-stage" title="同步显示在大屏">上大屏</button>
+        <button type="button" class="fw-btn fw-close" id="fw-close" title="关闭悬浮窗">×</button>
+      </div>
+      <div class="fw-body">
+        <div class="fw-empty" id="fw-empty">
+          <span class="fw-empty-kicker">IFRAME / 悬浮控制页</span>
+          <p>输入一个网页地址，它会悬浮在主场景上。<br />拖动标题栏移动，右下角缩放。</p>
+          <span class="fw-empty-note">部分站点禁止被嵌入，若空白请换用图片 / 本地 HTML / 3D 场景</span>
+        </div>
+        <iframe
+          id="fw-frame"
+          title="悬浮控制页"
+          hidden
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
+          referrerpolicy="no-referrer"
+        ></iframe>
+      </div>
+      <div class="fw-resize" id="fw-resize" title="拖动缩放"></div>
+    </div>
+
+    <div id="modal-root"></div>
+    <div id="toast-root" class="toast-root"></div>
+  </body>
+</html>
