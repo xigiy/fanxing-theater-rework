@@ -27,6 +27,13 @@ export interface ImportResult {
   warnings: string[];
   files: number;
   bytes: number;
+  /** 「中场音乐」子文件夹中的音频数量（不进入节目单） */
+  intermissions: number;
+}
+
+/** 中场音乐目录：任意层级的「中场音乐」子文件夹 */
+function isIntermissionPath(path: string): boolean {
+  return path.split('/').slice(0, -1).includes('中场音乐');
 }
 
 export interface PickedFolder {
@@ -289,7 +296,7 @@ export async function importFolder(
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, mediaFiles.length) }, worker));
 
-  // 生成 cue 列表
+  // 生成 cue 列表（「中场音乐」子文件夹只作中场曲库，不进入节目单）
   let cues: Cue[];
   if (showJson?.cues?.length) {
     cues = [];
@@ -297,8 +304,10 @@ export async function importFolder(
       const cue = resolveManifestCue(item, byPath, byLower, picked.folderName, warnings);
       if (cue) cues.push(cue);
     }
+    cues = cues.filter((c) => !c.assetKey || !isIntermissionPath(c.assetKey));
   } else {
     cues = mediaFiles
+      .filter((f) => !isIntermissionPath(f.path))
       .map((f) => {
         const kind = kindFromName(f.file.name);
         if (!kind) return null;
@@ -306,6 +315,9 @@ export async function importFolder(
       })
       .filter(Boolean) as Cue[];
   }
+  const intermissions = mediaFiles.filter(
+    (f) => isIntermissionPath(f.path) && kindFromName(f.file.name) === 'audio',
+  ).length;
 
   // 清理不在本次导入中的旧缓存，避免无限膨胀
   try {
@@ -330,7 +342,7 @@ export async function importFolder(
   };
 
   onProgress({ phase: 'done', done: total, total, label: '完成' });
-  return { show, folderName: picked.folderName, warnings, files: mediaFiles.length, bytes };
+  return { show, folderName: picked.folderName, warnings, files: mediaFiles.length, bytes, intermissions };
 }
 
 function resolveManifestCue(

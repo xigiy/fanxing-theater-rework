@@ -1,7 +1,7 @@
 /** 共享类型：控制台与大屏两端共同使用 */
 
 export type CueKind = 'image' | 'video' | 'audio' | 'html' | 'web' | 'scene' | 'text';
-export type ScenePreset = 'aurora' | 'nebula' | 'starlight' | 'spotlight' | 'minimal';
+export type ScenePreset = 'aurora' | 'nebula' | 'starlight' | 'spotlight' | 'minimal' | 'sunny';
 export type Fit = 'contain' | 'cover';
 export type Transition = 'fade' | 'cut' | 'zoom';
 export type RendererKind = 'auto' | 'babylon' | 'three';
@@ -92,6 +92,8 @@ export interface LiveState {
   transition: Transition;
   /** 通过快捷宫格/插播触发，节目单指针未推进 */
   offProgram?: boolean;
+  /** 下一条节目标题，用于过场屏 */
+  upNext?: string;
 }
 
 export interface OutputStatus {

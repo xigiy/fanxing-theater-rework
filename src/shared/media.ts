@@ -84,6 +84,7 @@ export const SCENE_PRESETS: { id: ScenePreset; label: string; hint: string }[] =
   { id: 'starlight', label: '星野', hint: '深空星点 · 安静氛围' },
   { id: 'spotlight', label: '追光', hint: '顶部光束 · 主持串场' },
   { id: 'minimal', label: '极简', hint: '纯暗场 · 最省性能' },
+  { id: 'sunny', label: '晴日山脉', hint: '特殊主题 · 日出 → 日落 → 夜色' },
 ];
 
 export function sceneLabel(id?: ScenePreset): string {

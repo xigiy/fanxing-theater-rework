@@ -2,6 +2,7 @@ import { getBus } from '../shared/bus';
 import { idb } from '../shared/idb';
 import {
   DEFAULT_SETTINGS,
+  type AssetMeta,
   type BusMessage,
   type Cue,
   type LiveState,
@@ -9,7 +10,7 @@ import {
   type ScenePreset,
   type SubtitleState,
 } from '../shared/types';
-import { clamp, formatTime, sceneLabel } from '../shared/media';
+import { clamp, formatTime, prettyTitle, sceneLabel } from '../shared/media';
 import { createStage, resolveQuality, type Stage } from './stage/stage';
 
 const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
@@ -25,6 +26,10 @@ const dom = {
   idleDate: $('#idle-date') as HTMLSpanElement,
   subtitle: $('#subtitle') as HTMLDivElement,
   subtitleText: $('#subtitle-text') as HTMLSpanElement,
+  interlude: $('#interlude') as HTMLDivElement,
+  interludeTitle: $('#interlude-title') as HTMLHeadingElement,
+  interludeNext: $('#interlude-next') as HTMLParagraphElement,
+  interludeTrack: $('#interlude-track') as HTMLParagraphElement,
   sceneLabel: $('#scene-label') as HTMLDivElement,
   webhint: $('#webhint') as HTMLDivElement,
   blackout: $('#blackout') as HTMLDivElement,
@@ -73,6 +78,9 @@ const CONSOLE_KEY = 'stage-cue-console-float';
 let consoleGeo = { x: 17, y: 9, w: 66, h: 82 };
 let consoleLoaded = false;
 let pendingSeek = -1;
+let interludeAudio: HTMLAudioElement | null = null;
+let interludeToken = 0;
+let intermissionBusy = false;
 
 /* ---------------- 基础工具 ---------------- */
 
@@ -224,7 +232,86 @@ function applySubtitle(sub: SubtitleState): void {
   dom.subtitle.classList.toggle('show', show);
 }
 
+/* ---------------- 过场屏与中场音乐 ---------------- */
+
+function isIntermissionPath(path: string): boolean {
+  return path.split('/').slice(0, -1).includes('中场音乐');
+}
+
+function stopInterlude(): void {
+  interludeToken++;
+  intermissionBusy = false;
+  dom.interlude.hidden = true;
+  if (interludeAudio) {
+    const audio = interludeAudio;
+    interludeAudio = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    try {
+      audio.load();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function showInterlude(): void {
+  dom.interludeTitle.textContent = '中场休息';
+  dom.interludeNext.textContent = live.upNext ? `即将开始 · ${live.upNext}` : '即将开始下一节目';
+  dom.interludeTrack.textContent = '';
+  dom.interlude.hidden = false;
+}
+
+function playRandomIntermission(assets: AssetMeta[], token: number): void {
+  if (token !== interludeToken) return;
+  const pick = assets[Math.floor(Math.random() * assets.length)];
+  void idb.getBlob(pick.key).then((blob) => {
+    if (!blob || token !== interludeToken) return;
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.volume = clamp(live.volume * 0.85, 0, 1);
+    interludeAudio = audio;
+    dom.interludeTrack.textContent = `♪ ${prettyTitle(pick.name)}`;
+    audio.addEventListener('ended', () => {
+      URL.revokeObjectURL(url);
+      if (interludeAudio === audio) interludeAudio = null;
+      if (token === interludeToken) playRandomIntermission(assets, token);
+    });
+    void audio.play().catch(() => showGate());
+  });
+}
+
+/** 某个节目自然播完：非开场则进入过场屏并随机播放「中场音乐」 */
+async function startIntermission(): Promise<void> {
+  if (intermissionBusy || live.cueIndex <= 0) return;
+  intermissionBusy = true;
+  const token = ++interludeToken;
+  showInterlude();
+  try {
+    const assets = (await idb.allAssets()).filter(
+      (a) => a.kind === 'audio' && isIntermissionPath(a.path),
+    );
+    if (token !== interludeToken) return;
+    if (!assets.length) {
+      dom.interludeTrack.textContent = '未找到「中场音乐」· 可在素材根目录放入该子文件夹';
+      return;
+    }
+    playRandomIntermission(assets, token);
+  } catch (err) {
+    console.warn('[interlude]', err);
+    dom.interludeTrack.textContent = '中场音乐读取失败';
+  }
+}
+
+function onCueEnded(): void {
+  live = { ...live, playing: false };
+  stage?.setIntensity(0.42);
+  fgStage?.setIntensity(0.55);
+  void startIntermission();
+}
+
 function setBlackout(on: boolean): void {
+  if (on) stopInterlude();
   dom.blackout.classList.toggle('on', on);
   if (settings.pauseOnBlackout) {
     stage?.setPaused(on);
@@ -497,6 +584,7 @@ async function applyForeground(): Promise<void> {
 async function renderCue(cue: Cue | null, transition: LiveState['transition']): Promise<void> {
   statusError = '';
   pendingSeek = -1;
+  stopInterlude();
   if (!cue) {
     clearLayers();
     stage?.setPreset(ambientPreset);
@@ -587,11 +675,7 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
       layerMedia.set(layer, video);
       mediaEl = video;
       applyPendingSeek(video);
-      video.addEventListener('ended', () => {
-        live = { ...live, playing: false };
-        stage?.setIntensity(0.42);
-        fgStage?.setIntensity(0.55);
-      });
+      video.addEventListener('ended', onCueEnded);
       const canPlay = await waitFor(video, 'loadeddata', 3200);
       if (sig !== lastCueSig) {
         destroyLayer(layer);
@@ -617,7 +701,7 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
       if (revoke) trackUrl(layer, src);
       const audio = document.createElement('audio');
       audio.src = src;
-      audio.loop = cue.options?.loop ?? true;
+      audio.loop = !!cue.options?.loop;
       audio.volume = clamp(live.volume * (cue.options?.volume ?? 1), 0, 1);
 
       const card = document.createElement('div');
@@ -642,11 +726,7 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
       mediaEl = audio;
       applyPendingSeek(audio);
 
-      audio.addEventListener('ended', () => {
-        live = { ...live, playing: false };
-        stage?.setIntensity(0.42);
-        fgStage?.setIntensity(0.55);
-      });
+      audio.addEventListener('ended', onCueEnded);
 
       activateLayer(layer, transition);
       if (live.playing) tryPlay(audio);
@@ -704,6 +784,10 @@ function applyLive(next: LiveState): void {
     document.title = `${showTitle} · 大屏输出`;
   }
 
+  const phase = next.total > 1 && next.cueIndex >= 0 ? next.cueIndex / (next.total - 1) : 0;
+  stage?.setPhase(phase);
+  fgStage?.setPhase(phase);
+
   const sig = cueSignature(next.cue);
   if (sig !== lastCueSig) {
     lastCueSig = sig;
@@ -745,6 +829,7 @@ function handleMessage(msg: BusMessage): void {
       applyLive(msg.live);
       break;
     case 'seek': {
+      stopInterlude();
       const duration = mediaEl && Number.isFinite(mediaEl.duration) ? mediaEl.duration : 0;
       if (!mediaEl || !duration) {
         pendingSeek = msg.time;
@@ -757,15 +842,18 @@ function handleMessage(msg: BusMessage): void {
     case 'transport': {
       if (msg.action === 'toggle') {
         live = { ...live, playing: !live.playing };
+        if (live.playing) stopInterlude();
         applyPlaying(live.playing);
       } else if (msg.action === 'play') {
         live = { ...live, playing: true };
+        stopInterlude();
         applyPlaying(true);
       } else if (msg.action === 'pause') {
         live = { ...live, playing: false };
         applyPlaying(false);
       } else if (msg.action === 'replay') {
         if (mediaEl) {
+          stopInterlude();
           try {
             mediaEl.currentTime = 0;
           } catch {

@@ -1874,6 +1874,11 @@ input[type="range"]::-moz-range-thumb {
     radial-gradient(70% 70% at 50% 100%, rgba(59, 79, 216, 0.12), transparent 70%),
     #eef3fb;
 }
+.preset-sunny {
+  background:
+    radial-gradient(60% 70% at 72% 26%, rgba(255, 196, 120, 0.85), transparent 60%),
+    linear-gradient(180deg, #7d9bd8 0%, #e7b48a 55%, #f4d3a8 70%, #2f4468 100%);
+}
 
 /* ---------- Toast ---------- */
 .toast-root {

@@ -11,6 +11,8 @@ export interface Stage {
   readonly kind: 'babylon' | 'three';
   setPreset(preset: ScenePreset): void;
   setQuality(q: ResolvedQuality): void;
+  /** 特殊主题的时段进度：0 日出 → 0.5 日落 → 1 夜色 */
+  setPhase(v: number): void;
   setIntensity(v: number): void;
   pulse(strength?: number): void;
   /** 暂停渲染（黑场 / 页面隐藏） */
@@ -68,7 +70,7 @@ export function resolveQuality(preset: QualityPreset): ResolvedQuality {
 }
 
 export function presetIndex(preset: ScenePreset): number {
-  return { aurora: 0, nebula: 1, starlight: 2, spotlight: 3, minimal: 4 }[preset] ?? 0;
+  return { aurora: 0, nebula: 1, starlight: 2, spotlight: 3, minimal: 4, sunny: 5 }[preset] ?? 0;
 }
 
 /** 创建 3D 舞台；Babylon 优先，失败自动回退 Three；均不可用则返回 null（CSS 渐变兜底） */

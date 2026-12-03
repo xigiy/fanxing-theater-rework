@@ -34,6 +34,7 @@ export async function createThreeStage(canvas: HTMLCanvasElement, opts: StageCre
     uIntensity: { value: 0.85 },
     uPreset: { value: presetIndex(opts.preset) },
     uQuality: { value: resolveQuality(opts.quality).level },
+    uPhase: { value: 0 },
   };
 
   const material = new ShaderMaterial({
@@ -125,6 +126,9 @@ export async function createThreeStage(canvas: HTMLCanvasElement, opts: StageCre
     setQuality(next) {
       quality = next;
       uniforms.uQuality.value = next.level;
+    },
+    setPhase(v) {
+      uniforms.uPhase.value = Math.min(1, Math.max(0, v));
     },
     setIntensity(v) {
       targetIntensity = Math.min(1, Math.max(0, v));

@@ -166,7 +166,7 @@ function thumbFromCanvas(canvas: HTMLCanvasElement): string {
   return c.toDataURL('image/jpeg', 0.72);
 }
 
-function makeAmbientWav(seconds = 14): Blob {
+function makeAmbientWav(seconds = 14, variant = 0): Blob {
   const sr = 44100;
   const n = Math.floor(sr * seconds);
   const buffer = new ArrayBuffer(44 + n * 2);
@@ -188,14 +188,24 @@ function makeAmbientWav(seconds = 14): Blob {
   writeStr(36, 'data');
   view.setUint32(40, n * 2, true);
 
-  const notes = [
-    { f: 110.0, a: 0.26 },
-    { f: 164.81, a: 0.16 },
-    { f: 220.0, a: 0.17 },
-    { f: 261.63, a: 0.12 },
-    { f: 329.63, a: 0.10 },
-    { f: 493.88, a: 0.05 },
+  const sets = [
+    [
+      { f: 110.0, a: 0.26 },
+      { f: 164.81, a: 0.16 },
+      { f: 220.0, a: 0.17 },
+      { f: 261.63, a: 0.12 },
+      { f: 329.63, a: 0.10 },
+      { f: 493.88, a: 0.05 },
+    ],
+    [
+      { f: 146.83, a: 0.22 },
+      { f: 196.0, a: 0.14 },
+      { f: 293.66, a: 0.12 },
+      { f: 369.99, a: 0.09 },
+      { f: 440.0, a: 0.06 },
+    ],
   ];
+  const notes = sets[variant % sets.length];
   for (let i = 0; i < n; i++) {
     const t = i / sr;
     const attack = Math.min(1, t / 2.2);
@@ -325,6 +335,10 @@ export async function buildDemoShow(): Promise<Show> {
 
   const wav = makeAmbientWav();
   assets.push({ key: 'demo/ambient.wav', name: '暖场音乐-星夜和弦.wav', blob: wav, kind: 'audio', duration: 14 });
+  const midiA = makeAmbientWav(12, 1);
+  assets.push({ key: 'demo/中场音乐/01-中场漫步.wav', name: '中场漫步.wav', blob: midiA, kind: 'audio', duration: 12 });
+  const midiB = makeAmbientWav(16, 0);
+  assets.push({ key: 'demo/中场音乐/02-中场微光.wav', name: '中场微光.wav', blob: midiB, kind: 'audio', duration: 16 });
 
   for (const a of assets) {
     await idb.putBlob(a.key, a.blob);
@@ -386,8 +400,8 @@ export async function buildDemoShow(): Promise<Show> {
       assetKey: 'demo/ambient.wav',
       pinned: true,
       hotkey: '3',
-      note: '背景音乐循环播放',
-      options: { loop: true, volume: 0.8, transition: 'fade' },
+      note: '播完后自动进入中场并随机播放中场音乐',
+      options: { loop: false, volume: 0.8, transition: 'fade' },
     }),
     cue({
       kind: 'scene',

@@ -295,10 +295,12 @@ export class App {
   private liveState(): LiveState {
     const cue = this.liveCue();
     const index = cue ? this.state.show.cues.findIndex((c) => c.id === cue.id) : -1;
+    const next = cue ? this.nextCueAfter(cue.id) : null;
     return {
       cue,
       cueIndex: index,
       total: this.state.show.cues.length,
+      upNext: next?.title,
       playing: this.state.playing,
       volume: this.state.settings.volume,
       blackout: this.state.blackout,
@@ -590,7 +592,8 @@ export class App {
       }
       await this.applyShow(result.show);
       void this.updateStorage();
-      toast(`导入完成：${result.files} 个素材 · ${formatBytes(result.bytes)}`, 'ok', 4200);
+      const midi = result.intermissions ? ` · 中场音乐 ${result.intermissions} 首` : '';
+      toast(`导入完成：${result.files} 个素材 · ${formatBytes(result.bytes)}${midi}`, 'ok', 4200);
       if (result.warnings.length) {
         console.warn('[import] warnings', result.warnings);
         toast(`有 ${result.warnings.length} 条提示，查看控制台获取详情`, 'warn', 4200);

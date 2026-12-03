@@ -31,6 +31,7 @@ uniform float uPulse;
 uniform float uIntensity;
 uniform float uPreset;
 uniform float uQuality;
+uniform float uPhase;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -134,6 +135,86 @@ vec3 spotlightScene(vec2 p, float t) {
   return col;
 }
 
+/* 晴日山脉：整场前 1/3 日出、中间 1/3 日落、后 1/3 夜色 */
+float sunnyRidge(vec2 p, float seed, float scale) {
+  float v = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += amp * vnoise(p * scale + seed);
+    p *= 2.1;
+    amp *= 0.5;
+  }
+  return v;
+}
+
+vec3 sunnyScene(vec2 p, float t, float phase) {
+  float uvY = vUv.y;
+  float wNight = smoothstep(0.62, 0.82, phase);
+  float wSunrise = 1.0 - smoothstep(0.28, 0.44, phase);
+  float wSunset = clamp(1.0 - wNight - wSunrise, 0.0, 1.0);
+
+  vec3 top = vec3(0.16, 0.24, 0.46) * wSunrise
+           + vec3(0.22, 0.16, 0.34) * wSunset
+           + vec3(0.015, 0.030, 0.085) * wNight;
+  vec3 mid = vec3(0.58, 0.40, 0.42) * wSunrise
+           + vec3(0.62, 0.30, 0.30) * wSunset
+           + vec3(0.04, 0.07, 0.16) * wNight;
+  vec3 horizon = vec3(1.00, 0.66, 0.36) * wSunrise
+               + vec3(0.98, 0.46, 0.26) * wSunset
+               + vec3(0.09, 0.14, 0.28) * wNight;
+
+  float band = smoothstep(-0.05, 0.16, uvY);
+  vec3 col = mix(horizon, mid, smoothstep(0.0, 0.55, band));
+  col = mix(col, top, smoothstep(0.45, 1.0, band));
+
+  // 太阳 / 月亮：前 2/3 走一条日出到日落的弧线，后 1/3 换成月亮
+  float dayT = clamp(phase / 0.66, 0.0, 1.0);
+  float arc = sin(dayT * 3.14159);
+  vec2 sunPos = vec2(0.62 - dayT * 0.42, 0.04 + arc * 0.30);
+  float sunR = mix(0.045, 0.065, wSunset);
+  float dSun = length(vec2((vUv.x - sunPos.x) * uAspect * 0.55, uvY - sunPos.y));
+  vec3 sunCol = mix(vec3(1.0, 0.78, 0.48), vec3(1.0, 0.48, 0.26), smoothstep(0.2, 0.7, dayT));
+  vec3 bodyCol = mix(sunCol, vec3(0.82, 0.88, 1.0), wNight);
+  float disc = 1.0 - smoothstep(sunR * 0.86, sunR, dSun);
+  float halo = exp(-dSun * 7.0) * mix(0.55, 0.18, wNight);
+  float moonMask = mix(1.0, smoothstep(sunR * 1.02, sunR * 0.9, dSun), wNight);
+  col += bodyCol * disc * moonMask * 0.95;
+  col += bodyCol * halo * (1.0 - wNight * 0.55);
+
+  // 夜里加星
+  col += vec3(0.82, 0.90, 1.0) * starLayer(p + 5.0, 22.0, 0.94, t * 0.35) * wNight * 1.1;
+
+  // 三层山体 + 简易向光/背光
+  float sunDir = sunPos.x;
+  float h1 = 0.16 + (sunnyRidge(vec2(vUv.x, 0.3), 2.0, 2.4) - 0.5) * 0.20;
+  float h2 = 0.10 + (sunnyRidge(vec2(vUv.x, 7.0), 9.0, 3.4) - 0.5) * 0.16;
+  float h3 = 0.045 + (sunnyRidge(vec2(vUv.x, 13.0), 21.0, 5.0) - 0.5) * 0.12;
+  float slope1 = sunnyRidge(vec2(vUv.x + 0.006, 0.3), 2.0, 2.4) - sunnyRidge(vec2(vUv.x - 0.006, 0.3), 2.0, 2.4);
+  float lit1 = clamp(0.5 + slope1 * 26.0 * (sunDir > vUv.x ? 1.0 : -1.0), 0.0, 1.0);
+
+  vec3 farCol = mix(vec3(0.34, 0.38, 0.55), vec3(0.12, 0.16, 0.30), wNight) + vec3(0.35, 0.22, 0.12) * wSunset * 0.35;
+  vec3 midCol = mix(vec3(0.18, 0.22, 0.36), vec3(0.05, 0.08, 0.17), wNight);
+  vec3 nearCol = mix(vec3(0.06, 0.08, 0.15), vec3(0.015, 0.03, 0.07), wNight);
+  vec3 rimCol = mix(mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.52, 0.34), smoothstep(0.25, 0.6, phase)), vec3(0.55, 0.68, 1.0), wNight);
+
+  float m1 = 1.0 - smoothstep(h1 - 0.003, h1 + 0.003, uvY);
+  float m2 = 1.0 - smoothstep(h2 - 0.003, h2 + 0.003, uvY);
+  float m3 = 1.0 - smoothstep(h3 - 0.003, h3 + 0.003, uvY);
+
+  col = mix(col, farCol * mix(0.82, 1.12, lit1), m1);
+  col = mix(col, midCol, m2);
+  col = mix(col, nearCol, m3);
+
+  float rim1 = exp(-abs(uvY - h1) * 120.0) * m1;
+  float rim2 = exp(-abs(uvY - h2) * 140.0) * m2;
+  col += rimCol * rim1 * 0.55;
+  col += rimCol * rim2 * 0.28;
+
+  float haze = exp(-max(uvY - h1, 0.0) * 6.0) * step(h1, uvY);
+  col += mix(vec3(1.0, 0.72, 0.46), vec3(0.25, 0.35, 0.60), wNight) * haze * 0.16;
+  return col;
+}
+
 vec3 minimalScene(vec2 p, float t) {
   vec3 col = mix(vec3(0.006, 0.008, 0.012), vec3(0.014, 0.018, 0.028), vUv.y);
   col += vec3(0.35, 0.22, 0.10) * exp(-pow((p.y + 0.5) * 2.2, 2.0)) * (0.18 + 0.05 * sin(t * 0.3));
@@ -155,8 +236,10 @@ void main() {
     col = starScene(p, t);
   } else if (uPreset < 3.5) {
     col = spotlightScene(p, t);
-  } else {
+  } else if (uPreset < 4.5) {
     col = minimalScene(p, t);
+  } else {
+    col = sunnyScene(p, t, uPhase);
   }
 
   if (uPreset < 1.5) {
@@ -179,7 +262,7 @@ void main() {
 }
 `;
 
-/** 前景遮挡层：静态山峦剪影，卡片夹在后景与前景之间 */
+/** 前景遮挡层：随主题切换的静态剪影（冰峰 / 沙丘 / 岩山 / 舞台台口 / 缓丘 / 晴日山峦） */
 export const FOREGROUND_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
@@ -189,6 +272,8 @@ uniform float uAspect;
 uniform float uPulse;
 uniform float uIntensity;
 uniform float uQuality;
+uniform float uPreset;
+uniform float uPhase;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -227,36 +312,97 @@ void main() {
   vec2 uv = vUv;
   float x = uv.x;
   float y = uv.y;
+  vec3 col = vec3(0.0);
+  float a = 0.0;
 
-  float h1 = heightAt(x, 11.0, 3.0, 0.30, 0.11);
-  float h2 = heightAt(x, 37.0, 4.2, 0.215, 0.095);
-  float h3 = heightAt(x, 73.0, 6.0, 0.135, 0.075);
+  if (uPreset > 2.5 && uPreset < 3.5) {
+    // 追光主题：舞台台口（顶部帷幕 + 两侧立柱）
+    float edge = 0.87 + (ridge(vec2(x * 3.0 + 4.0, 2.0)) - 0.5) * 0.05;
+    float top = smoothstep(edge - 0.004, edge + 0.004, y);
+    float sideW = 0.05 + 0.018 * (ridge(vec2(y * 2.0 + 9.0, 5.0)) - 0.5);
+    float side = 1.0 - smoothstep(sideW, sideW + 0.02, min(x, 1.0 - x));
+    a = max(top, side) * 0.98;
+    col = mix(vec3(0.035, 0.045, 0.10), vec3(0.09, 0.13, 0.27), top);
+    col += vec3(0.35, 0.45, 0.90) * (1.0 - smoothstep(0.0, 0.035, abs(y - edge))) * 0.12;
+    col += vec3(0.30, 0.40, 0.85) * (1.0 - smoothstep(0.0, 0.02, abs(min(x, 1.0 - x) - sideW))) * 0.10;
+  } else {
+    float h1;
+    float h2;
+    float h3;
+    vec3 cFar;
+    vec3 cMid;
+    vec3 cNear;
+    vec3 rimCol;
 
-  float m1 = 1.0 - smoothstep(h1 - 0.004, h1 + 0.004, y);
-  float m2 = 1.0 - smoothstep(h2 - 0.004, h2 + 0.004, y);
-  float m3 = 1.0 - smoothstep(h3 - 0.004, h3 + 0.004, y);
+    if (uPreset < 0.5) {
+      // 极光：冰峰
+      h1 = 0.30 + pow(ridge(vec2(x * 8.0 + 2.0, 1.3)), 1.5) * 0.26;
+      h2 = 0.20 + pow(ridge(vec2(x * 12.0 + 8.0, 4.7)), 1.6) * 0.22;
+      h3 = 0.12 + pow(ridge(vec2(x * 17.0 + 15.0, 9.1)), 1.7) * 0.16;
+      cFar = vec3(0.20, 0.40, 0.58);
+      cMid = vec3(0.08, 0.20, 0.34);
+      cNear = vec3(0.02, 0.06, 0.14);
+      rimCol = vec3(0.45, 0.85, 1.00);
+    } else if (uPreset < 1.5) {
+      // 星云：沙丘
+      h1 = heightAt(x, 5.0, 2.0, 0.26, 0.12);
+      h2 = heightAt(x, 19.0, 2.8, 0.18, 0.10);
+      h3 = heightAt(x, 41.0, 3.6, 0.10, 0.08);
+      cFar = vec3(0.28, 0.20, 0.44);
+      cMid = vec3(0.15, 0.10, 0.30);
+      cNear = vec3(0.05, 0.03, 0.13);
+      rimCol = vec3(0.95, 0.55, 0.78);
+    } else if (uPreset < 2.5) {
+      // 星野：岩山
+      h1 = heightAt(x, 11.0, 3.0, 0.30, 0.11);
+      h2 = heightAt(x, 37.0, 4.2, 0.215, 0.095);
+      h3 = heightAt(x, 73.0, 6.0, 0.135, 0.075);
+      cFar = vec3(0.17, 0.24, 0.46);
+      cMid = vec3(0.08, 0.13, 0.32);
+      cNear = vec3(0.02, 0.04, 0.13);
+      rimCol = vec3(0.28, 0.52, 0.95);
+    } else if (uPreset < 4.5) {
+      // 极简：低缓丘
+      h1 = heightAt(x, 23.0, 2.2, 0.11, 0.06);
+      h2 = heightAt(x, 51.0, 3.0, 0.07, 0.05);
+      h3 = heightAt(x, 87.0, 4.0, 0.04, 0.04);
+      cFar = vec3(0.10, 0.13, 0.24);
+      cMid = vec3(0.05, 0.07, 0.15);
+      cNear = vec3(0.015, 0.025, 0.06);
+      rimCol = vec3(0.35, 0.48, 0.85);
+    } else {
+      // 晴日山脉：随日出→日落→夜色改变山体与轮廓光
+      float wNight = smoothstep(0.62, 0.82, uPhase);
+      h1 = heightAt(x, 11.0, 3.0, 0.28, 0.12);
+      h2 = heightAt(x, 37.0, 4.2, 0.195, 0.10);
+      h3 = heightAt(x, 73.0, 6.0, 0.12, 0.08);
+      cFar = mix(vec3(0.30, 0.32, 0.44), vec3(0.07, 0.10, 0.19), wNight);
+      cMid = mix(vec3(0.15, 0.17, 0.27), vec3(0.035, 0.055, 0.12), wNight);
+      cNear = mix(vec3(0.05, 0.06, 0.11), vec3(0.012, 0.022, 0.05), wNight);
+      vec3 warmRim = mix(vec3(1.00, 0.78, 0.46), vec3(1.00, 0.55, 0.34), smoothstep(0.25, 0.58, uPhase));
+      rimCol = mix(warmRim, vec3(0.55, 0.70, 1.00), wNight);
+    }
 
-  vec3 cFar = vec3(0.17, 0.24, 0.46);
-  vec3 cMid = vec3(0.08, 0.13, 0.32);
-  vec3 cNear = vec3(0.02, 0.04, 0.13);
+    float m1 = 1.0 - smoothstep(h1 - 0.004, h1 + 0.004, y);
+    float m2 = 1.0 - smoothstep(h2 - 0.004, h2 + 0.004, y);
+    float m3 = 1.0 - smoothstep(h3 - 0.004, h3 + 0.004, y);
 
-  vec3 col = cFar;
-  float a = m1 * 0.68;
-  col = mix(col, cMid, m2);
-  a = max(a, m2 * 0.86);
-  col = mix(col, cNear, m3);
-  a = max(a, m3 * 0.97);
+    col = cFar;
+    a = m1 * 0.66;
+    col = mix(col, cMid, m2);
+    a = max(a, m2 * 0.85);
+    col = mix(col, cNear, m3);
+    a = max(a, m3 * 0.96);
 
-  // 山脊冷光
-  float rim1 = exp(-abs(y - h1) * 140.0) * m1;
-  float rim2 = exp(-abs(y - h2) * 150.0) * m2;
-  col += vec3(0.28, 0.52, 0.95) * rim1 * 0.35;
-  col += vec3(0.22, 0.42, 0.85) * rim2 * 0.22;
+    float rim1 = exp(-abs(y - h1) * 140.0) * m1;
+    float rim2 = exp(-abs(y - h2) * 150.0) * m2;
+    col += rimCol * rim1 * 0.34;
+    col += rimCol * rim2 * 0.18;
 
-  // 山后薄雾
-  float haze = exp(-max(y - h1, 0.0) * 5.5) * step(h1, y) * 0.10;
-  col += vec3(0.20, 0.34, 0.62) * haze;
-  a = max(a, haze);
+    float haze = exp(-max(y - h1, 0.0) * 5.5) * step(h1, y) * 0.09;
+    col += rimCol * haze * 0.55;
+    a = max(a, haze);
+  }
 
   float k = 0.72 + 0.28 * uIntensity;
   col *= k;

@@ -469,7 +469,8 @@ export function openHelpDialog(_app: App): void {
 
     <section class="help-section">
       <h4>3D 舞台与前景</h4>
-      <p>大屏背景是可切换的 3D 装饰舞台。侧栏开启「3D 前景遮挡」后，静态山峦剪影会叠在播放器之上，让主卡片夹在前后景之间，形成层次（默认关闭）。</p>
+      <p>大屏背景是可切换的 3D 装饰舞台。侧栏开启「3D 前景遮挡」后，每个主题会显示不同的静态前景剪影（冰峰 / 沙丘 / 岩山 / 舞台台口 / 缓丘 / 晴日山峦），让主卡片夹在前后景之间（默认关闭）。</p>
+      <p>特殊主题「晴日山脉」会按节目单进度变化：前 1/3 日出、中间 1/3 日落、最后 1/3 夜色。</p>
     </section>
 
     <section class="help-section">
@@ -489,6 +490,9 @@ export function openHelpDialog(_app: App): void {
 │  └─ 星火.mp4
 ├─ 03_互动/
 │  └─ 大屏互动.html
+├─ 中场音乐/         ← 不进节目单，节目播完后随机播放
+│  ├─ 中场漫步.mp3
+│  └─ 中场微光.mp3
 └─ show.json        ← 可选</pre>
       <pre class="code-block">{
   "title": "2026 新年晚会",
@@ -503,6 +507,11 @@ export function openHelpDialog(_app: App): void {
   ]
 }</pre>
       <p class="tiny muted">支持字段：file / url / scene / text / html、title、note、group、hotkey（1–9）、pinned、fit（contain / cover）、loop、volume、transition（fade / cut / zoom）。</p>
+    </section>
+
+    <section class="help-section">
+      <h4>过场屏与中场音乐</h4>
+      <p>导入文件夹中任意层级的 <code>中场音乐</code> 子文件夹会被当作中场曲库，不会出现在节目单里。除开场外，某个视频 / 音频节目自然播完时，大屏会显示过场屏，并从曲库随机播放一首；直到你上屏下一节目，过场屏消失、中场音乐停止。</p>
     </section>
 
     <section class="help-section">

@@ -49,7 +49,7 @@ export async function createBabylonStage(canvas: HTMLCanvasElement, opts: StageC
     { vertex: 'stageCue', fragment: isFg ? 'stageCueFg' : 'stageCue' },
     {
       attributes: ['position', 'uv'],
-      uniforms: ['uTime', 'uAspect', 'uPulse', 'uIntensity', 'uPreset', 'uQuality'],
+      uniforms: ['uTime', 'uAspect', 'uPulse', 'uIntensity', 'uPreset', 'uQuality', 'uPhase'],
     },
   );
   material.backFaceCulling = false;
@@ -82,6 +82,7 @@ export async function createBabylonStage(canvas: HTMLCanvasElement, opts: StageC
   material.setFloat('uQuality', quality.level);
   material.setFloat('uIntensity', intensity);
   material.setFloat('uPulse', 0);
+  material.setFloat('uPhase', 0);
 
   const updateAspect = () => {
     const w = canvas.clientWidth || 1920;
@@ -155,6 +156,9 @@ export async function createBabylonStage(canvas: HTMLCanvasElement, opts: StageC
     setQuality(next) {
       quality = next;
       material.setFloat('uQuality', quality.level);
+    },
+    setPhase(v) {
+      material.setFloat('uPhase', Math.min(1, Math.max(0, v)));
     },
     setIntensity(v) {
       targetIntensity = Math.min(1, Math.max(0, v));
