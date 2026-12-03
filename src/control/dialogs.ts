@@ -451,107 +451,30 @@ export function openSettingsDialog(app: App): void {
 /* ---------------- 帮助 ---------------- */
 
 export function openHelpDialog(_app: App): void {
-  const body = el('div', 'help-dialog');
-  body.innerHTML = `
-    <section class="help-section">
-      <h4>三步开始</h4>
-      <ol class="help-steps">
-        <li>点击右上角 <b>打开大屏 ↗</b>，把新窗口拖到第二块屏幕，双击画面或按 <kbd>F</kbd> 全屏。</li>
-        <li>点击 <b>导入文件夹</b>（或把文件夹直接拖进来）。素材会缓存到本机，刷新后无需重新选择。</li>
-        <li>用 <kbd>空格</kbd> / <kbd>→</kbd> 逐条上屏；选中任意环节可预览，星标加入快捷宫格，<kbd>1</kbd>–<kbd>9</kbd> 直接触发。</li>
-      </ol>
-    </section>
-
-    <section class="help-section">
-      <h4>进度与断点</h4>
-      <p>运输栏右侧是可拖动的进度条，拖动即可定位，大屏会立即跟随。控制台会自动缓存当前上屏环节与播放位置，刷新或重开浏览器后可接着播。</p>
-    </section>
-
-    <section class="help-section">
-      <h4>3D 舞台与前景</h4>
-      <p>大屏背景是可切换的 3D 装饰舞台。侧栏开启「3D 前景遮挡」后，每个主题会显示不同的静态前景剪影（冰峰 / 沙丘 / 岩山 / 舞台台口 / 缓丘 / 晴日山峦），让主卡片夹在前后景之间（默认关闭）。</p>
-      <p>特殊主题「晴日山脉」会按节目单进度变化：前 1/3 日出、中间 1/3 日落、最后 1/3 夜色。</p>
-    </section>
-
-    <section class="help-section">
-      <h4>大屏悬浮控制台</h4>
-      <p>在大屏窗口右上角点击「控制台」（或按 <kbd>C</kbd>），会在画面上浮出一个内嵌控制台的窗口；拖动标题栏移动、右下角缩放，位置会自动记住。</p>
-      <p>它和控制台共享本机缓存与实时状态，适合单屏演出时直接在大屏上操作节目。关闭后再次打开会保留现场状态。</p>
-    </section>
-
-    <section class="help-section">
-      <h4>文件夹约定</h4>
-      <p>按子文件夹自动分组，文件名自动生成标题；可在根目录放一个 <code>show.json</code> 精细控制顺序与信息。</p>
-      <pre class="code-block">2026-新年晚会/
-├─ 01_开场/
-│  ├─ 01_主视觉.jpg
-│  └─ 02_开场视频.mp4
-├─ 02_节目/
-│  └─ 星火.mp4
-├─ 03_互动/
-│  └─ 大屏互动.html
-├─ 中场音乐/         ← 不进节目单，节目播完后随机播放
-│  ├─ 中场漫步.mp3
-│  └─ 中场微光.mp3
-└─ show.json        ← 可选</pre>
-      <pre class="code-block">{
-  "title": "2026 新年晚会",
-  "cues": [
-    { "scene": "aurora", "title": "开场 · 极光" },
-    { "file": "01_开场/01_主视觉.jpg", "title": "主视觉", "hotkey": "1", "pinned": true },
-    { "file": "01_开场/02_开场视频.mp4", "fit": "cover", "loop": false },
-    { "file": "02_节目/星火.mp4", "note": "开场舞" },
-    { "url": "https://example.com/live", "title": "互动上墙" },
-    { "text": "请欣赏\\n开场舞蹈《星火》" },
-    { "html": "&lt;h1&gt;内联页面&lt;/h1&gt;" }
-  ]
-}</pre>
-      <p class="tiny muted">支持字段：file / url / scene / text / html、title、note、group、hotkey（1–9）、pinned、fit（contain / cover）、loop、volume、transition（fade / cut / zoom）。</p>
-    </section>
-
-    <section class="help-section">
-      <h4>过场屏与中场音乐</h4>
-      <p>导入文件夹中任意层级的 <code>中场音乐</code> 子文件夹会被当作中场曲库，不会出现在节目单里。除开场外，某个视频 / 音频节目自然播完时，大屏会显示过场屏，并从曲库随机播放一首；直到你上屏下一节目，过场屏消失、中场音乐停止。</p>
-    </section>
-
-    <section class="help-section">
-      <h4>快捷键</h4>
-      <div class="shortcut-grid">
-        <span><kbd>空格</kbd> / <kbd>→</kbd> 下一条</span>
-        <span><kbd>←</kbd> 上一条</span>
-        <span><kbd>P</kbd> 播放 / 暂停</span>
-        <span><kbd>B</kbd> 黑屏</span>
-        <span><kbd>R</kbd> 重播当前</span>
-        <span><kbd>1</kbd>–<kbd>9</kbd> 快捷素材</span>
-        <span><kbd>I</kbd> 插入环节</span>
-        <span><kbd>?</kbd> 帮助</span>
-        <span><kbd>Ctrl/⌘ + Enter</kbd> 字幕上屏</span>
-        <span><kbd>F</kbd> 大屏全屏</span>
-      </div>
-    </section>
-
-    <section class="help-section">
-      <h4>现场提示</h4>
-      <ul class="help-list">
-        <li>大屏窗口打开后请先点一下画面，浏览器才允许自动播放视频与声音。</li>
-        <li>外链网页可能被目标站点禁止嵌入而显示空白，建议提前测试；图片 / 视频 / 本地 HTML 最稳。</li>
-        <li>控制台与输出窗口通过同源 BroadcastChannel 通信，两个窗口必须属于同一浏览器、同一站点。</li>
-        <li>部署到 GitHub Pages 后路径基于相对地址，可直接把构建产物 <code>dist/</code> 发布。</li>
-      </ul>
-    </section>
-  `;
+  const docUrl = new URL('guide.html', document.baseURI).href;
+  const body = el('div', 'doc-frame-wrap');
+  const frame = document.createElement('iframe');
+  frame.className = 'doc-frame';
+  frame.title = '使用文档';
+  frame.src = docUrl;
+  body.appendChild(frame);
 
   const footer = el('div', 'modal-actions');
-  const close = el('button', 'btn primary', '知道了');
+  const external = el('a', 'btn ghost', '新窗口打开');
+  external.href = docUrl;
+  external.target = '_blank';
+  external.rel = 'noopener';
+  const close = el('button', 'btn primary', '关闭');
   close.type = 'button';
-  footer.appendChild(close);
+  footer.append(external, close);
 
   const modal = openModal({
-    kicker: 'HELP / 使用说明',
+    kicker: 'MANUAL / 使用文档',
     title: '梵星剧场-重置版',
     body,
     footer,
     size: 'lg',
   });
+  modal.root.querySelector('.modal')?.classList.add('modal-doc');
   close.addEventListener('click', () => modal.close());
 }

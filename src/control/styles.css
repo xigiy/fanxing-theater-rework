@@ -2733,3 +2733,28 @@ body.dropping::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- 使用文档 ---------- */
+.modal-doc {
+  width: min(1220px, 96vw);
+  max-height: 94vh;
+}
+
+.modal-doc .modal-body {
+  padding: 0;
+  overflow: hidden;
+}
+
+.doc-frame-wrap {
+  height: min(74vh, 860px);
+  min-height: 420px;
+}
+
+.doc-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff;
+}

@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f7fd" />
+    <title>使用文档 · 梵星剧场-重置版</title>
+    <style>
+      :root {
+        --bg: #f4f7fd;
+        --panel: #ffffff;
+        --panel-2: #f7f9fe;
+        --line: rgba(23, 38, 78, 0.12);
+        --line-soft: rgba(23, 38, 78, 0.07);
+        --ink: #16203a;
+        --muted: #5a6683;
+        --dim: #8a94ad;
+        --indigo: #3b4fd8;
+        --indigo-2: #2f3fb8;
+        --indigo-soft: rgba(59, 79, 216, 0.09);
+        --mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+        --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(70% 50% at 15% 0%, rgba(59, 79, 216, 0.08), transparent 60%),
+          radial-gradient(60% 40% at 95% 10%, rgba(14, 143, 110, 0.06), transparent 60%),
+          var(--bg);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 14.5px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: var(--indigo); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+
+      .page {
+        display: grid;
+        grid-template-columns: 236px minmax(0, 1fr);
+        gap: 36px;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 40px 32px 96px;
+      }
+
+      /* 顶部 */
+      .hero {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 18px;
+        padding: 26px 30px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: linear-gradient(150deg, #ffffff, #eef3ff);
+        box-shadow: 0 18px 50px rgba(30, 50, 100, 0.10);
+      }
+      .hero-mark {
+        width: 52px;
+        height: 52px;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
+        border-radius: 13px;
+        border: 1.5px solid var(--indigo);
+        background: #fff;
+        color: var(--indigo);
+        font-family: var(--mono);
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+      .hero-text { min-width: 0; }
+      .hero-text h1 {
+        margin: 0;
+        font-size: clamp(22px, 2.6vw, 32px);
+        letter-spacing: 0.04em;
+      }
+      .hero-text p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 12.5px;
+        letter-spacing: 0.08em;
+      }
+      .hero-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+      .tag {
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--muted);
+        font-size: 11.5px;
+        letter-spacing: 0.06em;
+      }
+      .tag b { color: var(--indigo); font-weight: 600; }
+
+      /* 目录 */
+      .toc {
+        position: sticky;
+        top: 24px;
+        align-self: start;
+        padding: 18px 16px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.86);
+        backdrop-filter: blur(8px);
+        max-height: calc(100vh - 48px);
+        overflow: auto;
+      }
+      .toc-title {
+        margin: 0 0 10px;
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.24em;
+        color: var(--dim);
+      }
+      .toc ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: toc;
+      }
+      .toc li { counter-increment: toc; }
+      .toc a {
+        display: block;
+        padding: 5px 8px;
+        border-radius: 8px;
+        color: var(--muted);
+        font-size: 12.8px;
+        line-height: 1.5;
+      }
+      .toc a::before {
+        content: counter(toc, decimal-leading-zero) "  ";
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--dim);
+      }
+      .toc a:hover { background: var(--indigo-soft); color: var(--indigo); text-decoration: none; }
+
+      /* 正文 */
+      main { min-width: 0; }
+      section {
+        margin-bottom: 34px;
+        padding: 26px 28px;
+        border: 1px solid var(--line-soft);
+        border-radius: 18px;
+        background: var(--panel);
+        box-shadow: 0 8px 26px rgba(30, 50, 100, 0.05);
+        scroll-margin-top: 20px;
+      }
+      section h2 {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 0 0 14px;
+        font-size: 21px;
+        letter-spacing: 0.03em;
+      }
+      section h2 .no {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--indigo);
+        letter-spacing: 0.08em;
+      }
+      section h3 {
+        margin: 22px 0 8px;
+        font-size: 15.5px;
+        letter-spacing: 0.03em;
+      }
+      p { margin: 9px 0; color: #29344f; }
+      ul, ol { margin: 8px 0; padding-left: 22px; }
+      li { margin: 4px 0; color: #29344f; }
+      strong { font-weight: 650; }
+      code {
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: var(--indigo-soft);
+        color: var(--indigo-2);
+        font-family: var(--mono);
+        font-size: 0.88em;
+      }
+      pre {
+        margin: 12px 0;
+        padding: 16px 18px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: #f5f8ff;
+        overflow: auto;
+        line-height: 1.65;
+      }
+      pre code {
+        padding: 0;
+        background: none;
+        color: #233052;
+        font-size: 12.4px;
+      }
+      table {
+        width: 100%;
+        margin: 12px 0;
+        border-collapse: collapse;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 13px;
+      }
+      th, td {
+        padding: 9px 12px;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      th {
+        background: #f3f6ff;
+        color: #253052;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      tr:last-child td { border-bottom: 0; }
+      kbd {
+        display: inline-block;
+        min-width: 22px;
+        padding: 1px 6px;
+        border: 1px solid rgba(23, 38, 78, 0.2);
+        border-bottom-width: 2px;
+        border-radius: 6px;
+        background: #fff;
+        color: #233052;
+        font-family: var(--mono);
+        font-size: 11px;
+        text-align: center;
+      }
+      .callout {
+        margin: 14px 0;
+        padding: 12px 16px;
+        border-left: 3px solid var(--indigo);
+        border-radius: 0 10px 10px 0;
+        background: var(--indigo-soft);
+        color: #253052;
+        font-size: 13.4px;
+      }
+      .callout b { color: var(--indigo-2); }
+      .muted { color: var(--muted); }
+      .tiny { font-size: 12px; color: var(--dim); }
+
+      footer {
+        grid-column: 1 / -1;
+        padding: 18px 4px 0;
+        border-top: 1px solid var(--line-soft);
+        color: var(--dim);
+        font-size: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        justify-content: space-between;
+      }
+
+      @media (max-width: 900px) {
+        .page { grid-template-columns: 1fr; padding: 22px 16px 60px; gap: 20px; }
+        .toc { position: static; max-height: none; order: 1; }
+        main { order: 2; }
+        .hero { padding: 20px; }
+        .hero-tags { margin-left: 0; }
+        section { padding: 20px 18px; }
+      }
+      @media print {
+        body { background: #fff; }
+        .toc { display: none; }
+        .page { display: block; max-width: none; padding: 0; }
+        section { break-inside: avoid; box-shadow: none; border-color: #ddd; }
+        .hero { box-shadow: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <div class="hero-mark">FX</div>
+        <div class="hero-text">
+          <h1>梵星剧场-重置版 · 使用文档</h1>
+          <p>FANXING THEATRE / 文件夹驱动的舞台播控台</p>
+        </div>
+        <div class="hero-tags">
+          <span class="tag">控制台 <b>index.html</b></span>
+          <span class="tag">大屏 <b>output.html</b></span>
+          <span class="tag">纯前端 · 本地缓存</span>
+        </div>
+      </header>
+
+      <nav class="toc" aria-label="目录">
+        <p class="toc-title">CONTENTS / 目录</p>
+        <ol>
+          <li><a href="#start">快速开始</a></li>
+          <li><a href="#ui">界面说明</a></li>
+          <li><a href="#folder">文件夹结构与 show.json</a></li>
+          <li><a href="#control">播控操作</a></li>
+          <li><a href="#media">视频与音频</a></li>
+          <li><a href="#stage">3D 舞台与前景遮挡</a></li>
+          <li><a href="#intermission">过场屏与中场音乐</a></li>
+          <li><a href="#float">大屏悬浮控制台</a></li>
+          <li><a href="#settings">设置</a></li>
+          <li><a href="#storage">数据与缓存</a></li>
+          <li><a href="#deploy">部署</a></li>
+          <li><a href="#faq">常见问题</a></li>
+          <li><a href="#formats">格式支持</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <section id="start">
+          <h2><span class="no">01</span>快速开始</h2>
+          <ol>
+            <li>用 Chrome / Edge 打开控制台页面。</li>
+            <li>点击右上角 <strong>打开大屏 ↗</strong>，把弹出的窗口拖到第二块屏幕。</li>
+            <li>在大屏画面上 <strong>双击</strong> 或按 <kbd>F</kbd> 进入全屏，并 <strong>先点一下画面</strong> 启用声音与自动播放。</li>
+            <li>点击 <strong>导入文件夹</strong>（或把文件夹直接拖进页面）。素材会缓存到本机，刷新后无需重新选择。</li>
+            <li>用 <kbd>空格</kbd> / <kbd>→</kbd> 逐条上屏；选中任意环节可预览，星标加入快捷宫格，<kbd>1</kbd>–<kbd>9</kbd> 直接触发。</li>
+          </ol>
+          <div class="callout"><b>同源要求：</b>控制台与大屏必须属于同一浏览器、同一站点，才能通过 BroadcastChannel 实时同步。</div>
+        </section>
+
+        <section id="ui">
+          <h2><span class="no">02</span>界面说明</h2>
+          <table>
+            <thead><tr><th>区域</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>顶栏</td><td>当前节目名（可编辑）、本地缓存占用、大屏连接状态、帮助 / 设置 / 导入 / 打开大屏</td></tr>
+              <tr><td>节目单（左）</td><td>按文件夹分组的环节列表；点击选中，双击上屏；支持排序、插入临时环节、删除</td></tr>
+              <tr><td>ON AIR（中）</td><td>当前上屏环节的信息、播放状态、时间、FPS 与渲染器</td></tr>
+              <tr><td>NEXT（中）</td><td>下一条待上屏环节，可「立即上屏」或「加入快捷」</td></tr>
+              <tr><td>运输栏（下）</td><td>黑屏、上一条、下一条、重播、播放 / 暂停、音量、可拖动进度条</td></tr>
+              <tr><td>快捷素材（右）</td><td>星标环节的宫格，支持 <kbd>1</kbd>–<kbd>9</kbd> 热键</td></tr>
+              <tr><td>字幕（右）</td><td>输入字幕 / 歌词，<kbd>Ctrl/⌘ + Enter</kbd> 或点「上屏」</td></tr>
+              <tr><td>3D 舞台（右）</td><td>切换场景主题、开启前景遮挡</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="folder">
+          <h2><span class="no">03</span>文件夹结构与 show.json</h2>
+          <h3>目录约定</h3>
+          <pre><code>2026-新年晚会/
+├─ 01_开场/
+│  ├─ 01_主视觉.jpg
+│  └─ 02_开场视频.mp4
+├─ 02_节目/
+│  └─ 星火.mp4
+├─ 03_互动/
+│  └─ 大屏互动.html
+├─ 中场音乐/          ← 不进节目单，节目播完后随机播放
+│  ├─ 中场漫步.mp3
+│  └─ 中场微光.mp3
+└─ show.json          ← 可选</code></pre>
+          <ul>
+            <li>一级子文件夹会作为节目单分组。</li>
+            <li>文件名会自动生成标题：去掉扩展名和开头序号，例如 <code>01_主视觉.jpg</code> → 「主视觉」。</li>
+            <li>文件按自然顺序排序（<code>2</code> 排在 <code>10</code> 之前）。</li>
+            <li>任意层级的 <code>中场音乐</code> 子文件夹只作为中场曲库，不会成为节目单环节。</li>
+            <li>存在 <code>show.json</code> 时，以它为准，可精细控制顺序、标题、热键、循环、转场等。</li>
+          </ul>
+
+          <h3>show.json 示例</h3>
+          <pre><code>{
+  "title": "2026 新年晚会",
+  "cues": [
+    { "scene": "aurora", "title": "开场 · 极光" },
+    { "file": "01_开场/01_主视觉.jpg", "title": "主视觉", "hotkey": "1", "pinned": true },
+    { "file": "01_开场/02_开场视频.mp4", "fit": "cover", "loop": false },
+    { "file": "02_节目/星火.mp4", "note": "开场舞" },
+    { "url": "https://example.com/live", "title": "互动上墙" },
+    { "text": "请欣赏\n开场舞蹈《星火》" },
+    { "html": "&lt;h1&gt;内联页面&lt;/h1&gt;" }
+  ]
+}</code></pre>
+
+          <h3>字段说明</h3>
+          <table>
+            <thead><tr><th>字段</th><th>适用</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td><code>file</code></td><td>本地素材</td><td>相对导入根目录的路径</td></tr>
+              <tr><td><code>url</code></td><td>外链</td><td>网页、在线视频等</td></tr>
+              <tr><td><code>scene</code></td><td>场景</td><td>aurora / nebula / starlight / spotlight / minimal / sunny</td></tr>
+              <tr><td><code>text</code></td><td>文字</td><td>纯文本上屏，支持 <code>\n</code> 换行</td></tr>
+              <tr><td><code>html</code></td><td>内联页面</td><td>直接写入 iframe 的 HTML</td></tr>
+              <tr><td><code>title</code></td><td>全部</td><td>自定义标题</td></tr>
+              <tr><td><code>note</code></td><td>全部</td><td>备注，显示在节目单与 NEXT 卡</td></tr>
+              <tr><td><code>group</code></td><td>全部</td><td>覆盖自动分组</td></tr>
+              <tr><td><code>hotkey</code></td><td>全部</td><td>1–9，需配合 pinned</td></tr>
+              <tr><td><code>pinned</code></td><td>全部</td><td>星标并加入快捷宫格</td></tr>
+              <tr><td><code>fit</code></td><td>图片 / 视频</td><td>contain（完整显示）或 cover（铺满裁切）</td></tr>
+              <tr><td><code>loop</code></td><td>视频 / 音频</td><td>是否循环；默认不循环</td></tr>
+              <tr><td><code>volume</code></td><td>视频 / 音频</td><td>相对音量倍率</td></tr>
+              <tr><td><code>transition</code></td><td>全部</td><td>fade / cut / zoom</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="control">
+          <h2><span class="no">04</span>播控操作</h2>
+          <h3>上屏与预览</h3>
+          <ul>
+            <li>单击节目单中的环节：选中并在 NEXT 卡预览，<strong>不会</strong> 立即上屏。</li>
+            <li>双击环节、按 <kbd>空格</kbd>、或点「下一条」：把选中环节上屏。</li>
+            <li>「立即上屏」：把 NEXT 卡中的环节直接上屏。</li>
+            <li>上屏后光标自动移到下一条，方便连续播控。</li>
+          </ul>
+
+          <h3>运输栏</h3>
+          <table>
+            <thead><tr><th>控件</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>黑屏 <kbd>B</kbd></td><td>大屏黑场，可设置是否暂停 3D 渲染省电</td></tr>
+              <tr><td>上一条 <kbd>←</kbd></td><td>回到上一条</td></tr>
+              <tr><td>下一条 <kbd>空格</kbd></td><td>上屏下一条</td></tr>
+              <tr><td>重播 <kbd>R</kbd></td><td>当前环节从头播放</td></tr>
+              <tr><td>播放 / 暂停 <kbd>P</kbd></td><td>切换当前媒体播放状态</td></tr>
+              <tr><td>音量</td><td>大屏主音量，与媒体自身的 volume 倍率叠加</td></tr>
+              <tr><td>进度条</td><td>拖动即可定位视频 / 音频，大屏立即跟随；时间实时显示</td></tr>
+            </tbody>
+          </table>
+          <p class="muted">未上屏或媒体未加载完成时，进度条不可拖动。</p>
+
+          <h3>断点缓存</h3>
+          <p>控制台会自动记住当前上屏环节、光标位置、播放秒数与播放 / 暂停状态。刷新或重开浏览器后会恢复上次位置；大屏重新连接时自动定位到断点。恢复后默认暂停，点播放即可继续。</p>
+
+          <h3>字幕</h3>
+          <ul>
+            <li>输入内容后点「上屏」，或按 <kbd>Ctrl/⌘ + Enter</kbd>。</li>
+            <li>「下屏」隐藏字幕；黑屏时字幕自动隐藏。</li>
+            <li>字幕叠在视频与图片之上、前景遮挡之下。</li>
+          </ul>
+
+          <h3>快捷素材</h3>
+          <ul>
+            <li>点击节目单行末星标，或 NEXT 卡「加入快捷」，即可加入右侧宫格。</li>
+            <li>设置 <code>hotkey</code> 后可按 <kbd>1</kbd>–<kbd>9</kbd> 触发（不推进节目单光标）。</li>
+          </ul>
+
+          <h3>快捷键</h3>
+          <table>
+            <thead><tr><th>按键</th><th>功能</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>空格</kbd> / <kbd>→</kbd> / <kbd>PageDown</kbd></td><td>下一条</td></tr>
+              <tr><td><kbd>←</kbd> / <kbd>PageUp</kbd></td><td>上一条</td></tr>
+              <tr><td><kbd>P</kbd></td><td>播放 / 暂停</td></tr>
+              <tr><td><kbd>B</kbd></td><td>黑屏</td></tr>
+              <tr><td><kbd>R</kbd></td><td>重播当前</td></tr>
+              <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>触发快捷素材</td></tr>
+              <tr><td><kbd>I</kbd></td><td>插入临时环节</td></tr>
+              <tr><td><kbd>?</kbd> / <kbd>/</kbd></td><td>打开使用文档</td></tr>
+              <tr><td><kbd>Ctrl/⌘ + Enter</kbd></td><td>字幕上屏</td></tr>
+              <tr><td><kbd>F</kbd></td><td>大屏全屏（大屏窗口内）</td></tr>
+              <tr><td><kbd>C</kbd></td><td>悬浮控制台开关（大屏窗口内）</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="media">
+          <h2><span class="no">05</span>视频与音频</h2>
+          <ul>
+            <li>视频以播放器卡片显示：16:9 画面、标题、时间、进度条，四周保留 3D 背景。</li>
+            <li>音频以唱片 + 均衡条卡片显示，同样带标题、时间与进度条。</li>
+            <li>播放器卡片尺寸自适应，不会溢出屏幕。</li>
+            <li>视频与音频默认不循环，可在 <code>show.json</code> 中用 <code>"loop": true</code> 开启。</li>
+            <li>视频 / 音频自然播完后，如果该环节不是开场，会进入过场屏并播放中场音乐。</li>
+          </ul>
+          <div class="callout"><b>键盘焦点：</b>在控制台的输入框中打字时，快捷键不会触发；离开输入框后恢复。</div>
+        </section>
+
+        <section id="stage">
+          <h2><span class="no">06</span>3D 舞台与前景遮挡</h2>
+          <h3>场景主题</h3>
+          <table>
+            <thead><tr><th>主题</th><th>氛围</th><th>前景剪影</th></tr></thead>
+            <tbody>
+              <tr><td>极光</td><td>流动光带 · 通用暖场</td><td>冰峰</td></tr>
+              <tr><td>星云</td><td>柔和云雾 · 抒情段落</td><td>沙丘</td></tr>
+              <tr><td>星野</td><td>深空星点 · 安静氛围</td><td>岩山</td></tr>
+              <tr><td>追光</td><td>顶部光束 · 主持串场</td><td>舞台台口</td></tr>
+              <tr><td>极简</td><td>纯暗场 · 最省性能</td><td>低缓丘</td></tr>
+              <tr><td>晴日山脉</td><td>特殊主题 · 日出 → 日落 → 夜色</td><td>山峦</td></tr>
+            </tbody>
+          </table>
+
+          <h3>晴日山脉</h3>
+          <p>按节目单进度自动变化：前 1/3 日出、中间 1/3 日落、后 1/3 夜色。包含太阳 / 月亮弧线、天空渐变、山体向光与背光、山脊轮廓光、夜间星点。</p>
+
+          <h3>前景遮挡</h3>
+          <ul>
+            <li>默认关闭，在右侧「3D STAGE / 装饰舞台」中开启「3D 前景遮挡」。</li>
+            <li>开启后，当前主题对应的静态剪影会叠在播放器 / 过场屏之上，让主卡片夹在后景与前景之间。</li>
+            <li>前景与背景共用同一主题与时段进度。</li>
+          </ul>
+        </section>
+
+        <section id="intermission">
+          <h2><span class="no">07</span>过场屏与中场音乐</h2>
+          <ul>
+            <li>除开场外，视频 / 音频节目 <strong>自然播完</strong> 后，大屏会出现白蓝过场屏：<code>INTERMISSION · 中场</code>、「中场休息」、「即将开始 · 下一条标题」与当前曲名。</li>
+            <li>同时从导入文件夹的 <code>中场音乐</code> 子文件夹中随机抽取一首播放；一首结束会继续随机下一首，直到下一节目上屏。</li>
+            <li>上屏下一节目、重播、播放或黑屏时，过场屏收起、中场音乐停止。</li>
+            <li>没有找到 <code>中场音乐</code> 文件夹时，过场屏仍会出现并提示放入曲库。</li>
+            <li>只有 <code>loop: false</code>（默认）的音频才会播完并触发中场；循环音频不会结束。</li>
+          </ul>
+        </section>
+
+        <section id="float">
+          <h2><span class="no">08</span>大屏悬浮控制台</h2>
+          <ul>
+            <li>在大屏右上角点击「控制台」，或在大屏窗口按 <kbd>C</kbd>。</li>
+            <li>会在画面上浮出内嵌控制台，可拖动标题栏移动、右下角缩放，位置自动记住。</li>
+            <li>与控制台共享本机缓存与实时状态，适合单屏演出时直接在大屏上操作。</li>
+            <li>关闭后再次打开会保留现场状态。</li>
+          </ul>
+        </section>
+
+        <section id="settings">
+          <h2><span class="no">09</span>设置</h2>
+          <table>
+            <thead><tr><th>设置</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>3D 渲染器</td><td>自动 / Babylon / Three。自动优先 Babylon，失败回退 Three</td></tr>
+              <tr><td>画质策略</td><td>自动 / 高画质 / 均衡 / 省电；保分辨率，只调整着色器复杂度与帧率</td></tr>
+              <tr><td>黑屏时暂停 3D 渲染</td><td>黑场时停止 GPU 渲染，降低整场功耗</td></tr>
+              <tr><td>本机存储</td><td>查看缓存占用、申请持久存储、清空缓存</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="storage">
+          <h2><span class="no">10</span>数据与缓存</h2>
+          <ul>
+            <li>所有素材、节目单、设置、播放断点都保存在浏览器 IndexedDB。</li>
+            <li>导入后刷新无需重新选择文件；再次导入会清理不在本次导入中的旧缓存。</li>
+            <li>「申请持久存储」可降低浏览器自动清理缓存的概率。</li>
+            <li>「清空缓存」会删除本机素材与节目单，请谨慎操作。</li>
+            <li>数据只存在本机浏览器，不会上传到服务器；不同浏览器 / 不同域名之间不共享。</li>
+          </ul>
+        </section>
+
+        <section id="deploy">
+          <h2><span class="no">11</span>部署</h2>
+          <h3>本地开发</h3>
+          <pre><code>npm install
+npm run dev</code></pre>
+          <h3>构建预览</h3>
+          <pre><code>npm run build
+npm run preview</code></pre>
+          <h3>静态托管</h3>
+          <ul>
+            <li>构建产物在 <code>dist/</code>，直接发布到 GitHub Pages、Netlify、Vercel 或任意静态服务器即可。</li>
+            <li>路径基于相对地址，放在子目录（如 GitHub Pages 的 <code>/&lt;repo&gt;/</code>）也能正常工作。</li>
+            <li>演示站点：<a href="https://xigiy.github.io/fanxing-theater-rework/" target="_blank" rel="noopener">xigiy.github.io/fanxing-theater-rework</a></li>
+          </ul>
+          <h3>现场建议</h3>
+          <ul>
+            <li>提前在演出机导入素材并申请持久存储。</li>
+            <li>提前打开大屏、全屏，并点一下画面解除自动播放限制。</li>
+            <li>两个窗口放在同一浏览器，避免关闭其中一个后状态不同步。</li>
+            <li>建议关闭系统睡眠，或让大屏保持前台。</li>
+          </ul>
+        </section>
+
+        <section id="faq">
+          <h2><span class="no">12</span>常见问题</h2>
+          <h3>大屏没有声音或视频不自动播放？</h3>
+          <p>浏览器要求用户交互后才能播放媒体。先在大屏画面上点一下，或点击提示条。</p>
+          <h3>大屏显示「未连接」？</h3>
+          <p>两个窗口必须同源。请使用同一个浏览器、同一个地址打开控制台与大屏，不要混用 <code>localhost</code> 和 <code>127.0.0.1</code>。</p>
+          <h3>外链网页空白？</h3>
+          <p>目标站点可能禁止被 iframe 嵌入。优先使用本地 HTML、图片、视频。</p>
+          <h3>视频加载失败？</h3>
+          <p>可能是编码不受支持（如部分 HEVC / MOV）。建议转成 H.264 的 MP4 或 WebM。</p>
+          <h3>刷新后节目单还在吗？</h3>
+          <p>在。节目单、素材、断点都存在 IndexedDB；换浏览器或清空缓存后会丢失。</p>
+          <h3>为什么音频播完没有出现中场？</h3>
+          <p>检查该音频是否设置了 <code>loop: true</code>；循环音频不会结束。也确认导入目录中存在 <code>中场音乐</code> 子文件夹。</p>
+          <h3>前景遮挡看不到？</h3>
+          <p>确认已开启开关，且浏览器支持 WebGL；部分远程桌面 / 虚拟机环境会禁用 WebGL。</p>
+        </section>
+
+        <section id="formats">
+          <h2><span class="no">13</span>格式支持</h2>
+          <table>
+            <thead><tr><th>类型</th><th>扩展名</th></tr></thead>
+            <tbody>
+              <tr><td>图片</td><td>jpg / jpeg / png / webp / gif / avif / bmp / svg</td></tr>
+              <tr><td>视频</td><td>mp4 / webm / mov / m4v / ogv / mkv（实际解码取决于浏览器）</td></tr>
+              <tr><td>音频</td><td>mp3 / wav / ogg / m4a / aac / flac / opus</td></tr>
+              <tr><td>网页</td><td>html / htm（单文件内联渲染，相对路径资源可能不可用）</td></tr>
+            </tbody>
+          </table>
+          <p class="tiny">其他文件不会进入节目单；show.json 可手动引用本地文件、外链、场景、文字与内联 HTML。</p>
+        </section>
+      </main>
+
+      <footer>
+        <span>梵星剧场-重置版 · 使用文档</span>
+        <span>按 <kbd>Esc</kbd> 或点击遮罩关闭 · 支持打印 / 另存为 PDF</span>
+      </footer>
+    </div>
+  </body>
+</html>
