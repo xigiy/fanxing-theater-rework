@@ -129,7 +129,9 @@ export function nextCardHtml(state: AppState): string {
         ? 'HTML 页面'
         : cue.kind === 'text'
           ? '全屏文字卡'
-          : `${meta.label}素材${asset?.width ? ` · ${asset.width}×${asset.height}` : ''}`;
+          : cue.kind === 'intermission'
+            ? '中场休息 · 随机中场音乐'
+            : `${meta.label}素材${asset?.width ? ` · ${asset.width}×${asset.height}` : ''}`;
   const note = cue.note
     || (cue.kind === 'text' ? (cue.text ?? '').slice(0, 90) : '')
     || (cue.kind === 'web' ? cue.url ?? '' : '')

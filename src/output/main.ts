@@ -29,7 +29,10 @@ const dom = {
   interlude: $('#interlude') as HTMLDivElement,
   interludeTitle: $('#interlude-title') as HTMLHeadingElement,
   interludeNext: $('#interlude-next') as HTMLParagraphElement,
-  interludeTrack: $('#interlude-track') as HTMLParagraphElement,
+  interludeList: $('#interlude-list') as HTMLOListElement,
+  intermission: $('#intermission') as HTMLDivElement,
+  intermissionNext: $('#intermission-next') as HTMLParagraphElement,
+  intermissionTrack: $('#intermission-track') as HTMLParagraphElement,
   sceneLabel: $('#scene-label') as HTMLDivElement,
   webhint: $('#webhint') as HTMLDivElement,
   blackout: $('#blackout') as HTMLDivElement,
@@ -239,9 +242,13 @@ function isIntermissionPath(path: string): boolean {
 }
 
 function stopInterlude(): void {
+  dom.interlude.hidden = true;
+}
+
+function stopIntermission(): void {
   interludeToken++;
   intermissionBusy = false;
-  dom.interlude.hidden = true;
+  dom.intermission.hidden = true;
   if (interludeAudio) {
     const audio = interludeAudio;
     interludeAudio = null;
@@ -255,11 +262,41 @@ function stopInterlude(): void {
   }
 }
 
+/** 过场屏：节目自然播完后自动出现，展示当前节目表 */
 function showInterlude(): void {
-  dom.interludeTitle.textContent = '中场休息';
-  dom.interludeNext.textContent = live.upNext ? `即将开始 · ${live.upNext}` : '即将开始下一节目';
-  dom.interludeTrack.textContent = '';
+  dom.interludeTitle.textContent = showTitle || live.showTitle || '节目单';
+  dom.interludeNext.textContent = live.upNext ? `接下来 · ${live.upNext}` : '节目即将继续';
+  const list = dom.interludeList;
+  list.innerHTML = '';
+  for (const [i, item] of (live.program ?? []).entries()) {
+    const li = document.createElement('li');
+    if (i < live.cueIndex) li.className = 'is-past';
+    else if (i === live.cueIndex) li.className = 'is-current';
+    else if (i === live.cueIndex + 1) li.className = 'is-next';
+    const no = document.createElement('span');
+    no.className = 'il-no';
+    no.textContent = String(i + 1).padStart(2, '0');
+    const name = document.createElement('span');
+    name.className = 'il-name';
+    name.textContent = item.title;
+    li.append(no, name);
+    if (item.group) {
+      const group = document.createElement('span');
+      group.className = 'il-group';
+      group.textContent = item.group;
+      li.appendChild(group);
+    }
+    list.appendChild(li);
+  }
+  dom.intermission.hidden = true;
   dom.interlude.hidden = false;
+}
+
+function showIntermission(): void {
+  stopInterlude();
+  dom.intermissionNext.textContent = live.upNext ? `即将开始 · ${live.upNext}` : '中场休息中';
+  dom.intermissionTrack.textContent = '';
+  dom.intermission.hidden = false;
 }
 
 function playRandomIntermission(assets: AssetMeta[], token: number): void {
@@ -271,7 +308,7 @@ function playRandomIntermission(assets: AssetMeta[], token: number): void {
     const audio = new Audio(url);
     audio.volume = clamp(live.volume * 0.85, 0, 1);
     interludeAudio = audio;
-    dom.interludeTrack.textContent = `♪ ${prettyTitle(pick.name)}`;
+    dom.intermissionTrack.textContent = `♪ ${prettyTitle(pick.name)}`;
     audio.addEventListener('ended', () => {
       URL.revokeObjectURL(url);
       if (interludeAudio === audio) interludeAudio = null;
@@ -281,25 +318,25 @@ function playRandomIntermission(assets: AssetMeta[], token: number): void {
   });
 }
 
-/** 某个节目自然播完：非开场则进入过场屏并随机播放「中场音乐」 */
+/** 中场：手动开启，或上屏指定位置的「中场」环节；随机播放中场音乐直到下一节目 */
 async function startIntermission(): Promise<void> {
-  if (intermissionBusy || live.cueIndex <= 0) return;
+  if (intermissionBusy) return;
   intermissionBusy = true;
   const token = ++interludeToken;
-  showInterlude();
+  showIntermission();
   try {
     const assets = (await idb.allAssets()).filter(
       (a) => a.kind === 'audio' && isIntermissionPath(a.path),
     );
     if (token !== interludeToken) return;
     if (!assets.length) {
-      dom.interludeTrack.textContent = '未找到「中场音乐」· 可在素材根目录放入该子文件夹';
+      dom.intermissionTrack.textContent = '未找到「中场音乐」· 可在素材根目录放入该子文件夹';
       return;
     }
     playRandomIntermission(assets, token);
   } catch (err) {
-    console.warn('[interlude]', err);
-    dom.interludeTrack.textContent = '中场音乐读取失败';
+    console.warn('[intermission]', err);
+    dom.intermissionTrack.textContent = '中场音乐读取失败';
   }
 }
 
@@ -307,11 +344,14 @@ function onCueEnded(): void {
   live = { ...live, playing: false };
   stage?.setIntensity(0.42);
   fgStage?.setIntensity(0.55);
-  void startIntermission();
+  showInterlude();
 }
 
 function setBlackout(on: boolean): void {
-  if (on) stopInterlude();
+  if (on) {
+    stopInterlude();
+    stopIntermission();
+  }
   dom.blackout.classList.toggle('on', on);
   if (settings.pauseOnBlackout) {
     stage?.setPaused(on);
@@ -585,6 +625,15 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
   statusError = '';
   pendingSeek = -1;
   stopInterlude();
+  stopIntermission();
+  if (cue?.kind === 'intermission') {
+    clearLayers();
+    stage?.setPreset(ambientPreset);
+    fgStage?.setPreset(ambientPreset);
+    mediaEl = null;
+    void startIntermission();
+    return;
+  }
   if (!cue) {
     clearLayers();
     stage?.setPreset(ambientPreset);
@@ -828,6 +877,10 @@ function handleMessage(msg: BusMessage): void {
     case 'live':
       applyLive(msg.live);
       break;
+    case 'intermission':
+      if (msg.on) void startIntermission();
+      else stopIntermission();
+      break;
     case 'seek': {
       stopInterlude();
       const duration = mediaEl && Number.isFinite(mediaEl.duration) ? mediaEl.duration : 0;
@@ -842,11 +895,15 @@ function handleMessage(msg: BusMessage): void {
     case 'transport': {
       if (msg.action === 'toggle') {
         live = { ...live, playing: !live.playing };
-        if (live.playing) stopInterlude();
+        if (live.playing) {
+          stopInterlude();
+          if (live.cue?.kind !== 'intermission') stopIntermission();
+        }
         applyPlaying(live.playing);
       } else if (msg.action === 'play') {
         live = { ...live, playing: true };
         stopInterlude();
+        if (live.cue?.kind !== 'intermission') stopIntermission();
         applyPlaying(true);
       } else if (msg.action === 'pause') {
         live = { ...live, playing: false };
@@ -854,6 +911,7 @@ function handleMessage(msg: BusMessage): void {
       } else if (msg.action === 'replay') {
         if (mediaEl) {
           stopInterlude();
+          if (live.cue?.kind !== 'intermission') stopIntermission();
           try {
             mediaEl.currentTime = 0;
           } catch {

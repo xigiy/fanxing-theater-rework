@@ -1,6 +1,6 @@
 /** 共享类型：控制台与大屏两端共同使用 */
 
-export type CueKind = 'image' | 'video' | 'audio' | 'html' | 'web' | 'scene' | 'text';
+export type CueKind = 'image' | 'video' | 'audio' | 'html' | 'web' | 'scene' | 'text' | 'intermission';
 export type ScenePreset = 'aurora' | 'nebula' | 'starlight' | 'spotlight' | 'minimal' | 'sunny';
 export type Fit = 'contain' | 'cover';
 export type Transition = 'fade' | 'cut' | 'zoom';
@@ -94,6 +94,8 @@ export interface LiveState {
   offProgram?: boolean;
   /** 下一条节目标题，用于过场屏 */
   upNext?: string;
+  /** 当前节目表（过场屏展示） */
+  program?: { title: string; group?: string }[];
 }
 
 export interface OutputStatus {
@@ -118,6 +120,7 @@ export type BusMessage =
   | { t: 'subtitle'; text: string; visible: boolean }
   | { t: 'scene'; preset: ScenePreset }
   | { t: 'seek'; time: number }
+  | { t: 'intermission'; on: boolean }
   | { t: 'status'; status: OutputStatus }
   | { t: 'ping'; at: number }
   | { t: 'pong'; at: number };
@@ -140,4 +143,5 @@ export const KIND_META: Record<CueKind, { label: string; color: string; icon: st
   web: { label: '外链', color: '#ff8a5c', icon: '⬈' },
   scene: { label: '场景', color: '#59d6ff', icon: '✧' },
   text: { label: '文字', color: '#c9c4d6', icon: 'T' },
+  intermission: { label: '中场', color: '#8ea0ff', icon: 'M' },
 };

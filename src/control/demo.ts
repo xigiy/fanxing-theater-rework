@@ -400,8 +400,14 @@ export async function buildDemoShow(): Promise<Show> {
       assetKey: 'demo/ambient.wav',
       pinned: true,
       hotkey: '3',
-      note: '播完后自动进入中场并随机播放中场音乐',
+      note: '播完后自动显示过场屏（当前节目表）',
       options: { loop: false, volume: 0.8, transition: 'fade' },
+    }),
+    cue({
+      kind: 'intermission',
+      title: '中场休息 · 观众互动',
+      group: '02 节目',
+      note: '指定位置的中场：随机播放「中场音乐」，下一条节目开始即结束',
     }),
     cue({
       kind: 'scene',

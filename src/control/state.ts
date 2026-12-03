@@ -20,6 +20,8 @@ export interface AppState {
   liveOffProgram: boolean;
   playing: boolean;
   blackout: boolean;
+  /** 手动开启的中场 */
+  intermission: boolean;
   subtitle: SubtitleState;
   outputOpen: boolean;
   outputRenderer: string;
@@ -49,6 +51,7 @@ export function initialState(): AppState {
     liveOffProgram: false,
     playing: false,
     blackout: false,
+    intermission: false,
     subtitle: { text: '', visible: false },
     outputOpen: false,
     outputRenderer: '',

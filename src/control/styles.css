@@ -646,6 +646,7 @@ kbd {
 .glyph-web { background: radial-gradient(80% 90% at 50% 20%, rgba(59, 79, 216, 0.22), rgba(238, 243, 251, 0.92)); }
 .glyph-scene { background: radial-gradient(80% 90% at 50% 20%, rgba(89, 214, 255, 0.24), rgba(238, 243, 251, 0.92)); }
 .glyph-text { background: radial-gradient(80% 90% at 50% 20%, rgba(201, 196, 214, 0.18), rgba(238, 243, 251, 0.92)); }
+.glyph-intermission { background: radial-gradient(80% 90% at 50% 20%, rgba(59, 79, 216, 0.22), rgba(238, 243, 251, 0.92)); }
 
 .cue-main {
   display: flex;
@@ -1762,6 +1763,13 @@ input[type="range"]::-moz-range-thumb {
 
 .fg-toggle.active .fg-state {
   color: var(--amber);
+}
+
+.btn.ghost.active {
+  border-color: rgba(59, 79, 216, 0.5);
+  background: rgba(59, 79, 216, 0.1);
+  color: var(--amber-2);
+  box-shadow: inset 0 0 0 1px rgba(59, 79, 216, 0.12);
 }
 
 .scene-chip {

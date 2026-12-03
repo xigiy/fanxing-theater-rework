@@ -211,6 +211,7 @@ interface ShowJsonCue {
   volume?: number;
   transition?: Transition;
   group?: string;
+  intermission?: boolean;
 }
 
 interface ShowJson {
@@ -383,6 +384,9 @@ function resolveManifestCue(
       assetKey: path,
       group: base.group || groupOf(path, folderName),
     };
+  }
+  if (item.intermission) {
+    return { ...base, kind: 'intermission', title: base.title || '中场休息' };
   }
   if (item.scene) {
     return { ...base, kind: 'scene', title: base.title || `场景 · ${item.scene}`, options: { ...options, scene: item.scene } };

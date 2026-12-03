@@ -78,6 +78,8 @@ export class App {
     stageKind: $('#stage-kind') as HTMLElement,
     seek: $('#seek') as HTMLInputElement,
     btnForeground: $('#btn-foreground') as HTMLButtonElement,
+    btnIntermission: $('#btn-intermission') as HTMLButtonElement,
+    intermissionState: $('#intermission-state') as HTMLElement,
     fgState: $('#fg-state') as HTMLElement,
   };
 
@@ -86,6 +88,7 @@ export class App {
     this.bind();
     this.renderAll(true);
     this.paintForeground();
+    this.paintIntermission();
     this.dom.volume.value = String(Math.round(this.state.settings.volume * 100));
     this.dom.volumeVal.textContent = String(Math.round(this.state.settings.volume * 100));
     bindRangeFill(this.dom.volume);
@@ -301,6 +304,7 @@ export class App {
       cueIndex: index,
       total: this.state.show.cues.length,
       upNext: next?.title,
+      program: this.state.show.cues.map((c) => ({ title: c.title, group: c.group })),
       playing: this.state.playing,
       volume: this.state.settings.volume,
       blackout: this.state.blackout,
@@ -338,6 +342,8 @@ export class App {
     }
     this.state.playing = true;
     this.state.blackout = false;
+    this.state.intermission = cue.kind === 'intermission';
+    this.paintIntermission();
     this.state.status = {
       playing: true,
       time: 0,
@@ -447,6 +453,25 @@ export class App {
     this.paintForeground();
     this.sendSettings();
     toast(this.state.settings.foreground ? '3D 前景遮挡已开启' : '3D 前景遮挡已关闭', 'ok', 1700);
+  }
+
+  private paintIntermission(): void {
+    const on = this.state.intermission;
+    this.dom.btnIntermission.classList.toggle('active', on);
+    this.dom.btnIntermission.textContent = on ? '结束中场' : '开启中场';
+    this.dom.intermissionState.textContent = on ? '中场进行中' : '未开启';
+  }
+
+  toggleIntermission(): void {
+    this.state.intermission = !this.state.intermission;
+    this.bus.send({ t: 'intermission', on: this.state.intermission });
+    if (this.state.intermission && this.state.playing) {
+      this.state.playing = false;
+      this.renderTransport();
+      this.pushLive();
+    }
+    this.paintIntermission();
+    toast(this.state.intermission ? '中场已开启 · 随机播放中场音乐' : '中场已结束', 'ok', 1700);
   }
 
   togglePin(id: string): void {
@@ -869,6 +894,9 @@ export class App {
         case 'toggle-foreground':
           this.toggleForeground();
           break;
+        case 'toggle-intermission':
+          this.toggleIntermission();
+          break;
         default:
           break;
       }
@@ -979,6 +1007,11 @@ export class App {
       case 'R':
         e.preventDefault();
         this.replay();
+        break;
+      case 'm':
+      case 'M':
+        e.preventDefault();
+        this.toggleIntermission();
         break;
       case '?':
       case '/':

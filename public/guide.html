@@ -300,7 +300,7 @@
           <li><a href="#control">播控操作</a></li>
           <li><a href="#media">视频与音频</a></li>
           <li><a href="#stage">3D 舞台与前景遮挡</a></li>
-          <li><a href="#intermission">过场屏与中场音乐</a></li>
+          <li><a href="#intermission">过场屏与中场</a></li>
           <li><a href="#float">大屏悬浮控制台</a></li>
           <li><a href="#settings">设置</a></li>
           <li><a href="#storage">数据与缓存</a></li>
@@ -336,6 +336,7 @@
               <tr><td>快捷素材（右）</td><td>星标环节的宫格，支持 <kbd>1</kbd>–<kbd>9</kbd> 热键</td></tr>
               <tr><td>字幕（右）</td><td>输入字幕 / 歌词，<kbd>Ctrl/⌘ + Enter</kbd> 或点「上屏」</td></tr>
               <tr><td>3D 舞台（右）</td><td>切换场景主题、开启前景遮挡</td></tr>
+              <tr><td>中场（右）</td><td>手动开启 / 结束中场，随机播放中场音乐</td></tr>
             </tbody>
           </table>
         </section>
@@ -371,6 +372,7 @@
     { "file": "01_开场/01_主视觉.jpg", "title": "主视觉", "hotkey": "1", "pinned": true },
     { "file": "01_开场/02_开场视频.mp4", "fit": "cover", "loop": false },
     { "file": "02_节目/星火.mp4", "note": "开场舞" },
+    { "intermission": true, "title": "中场休息" },
     { "url": "https://example.com/live", "title": "互动上墙" },
     { "text": "请欣赏\n开场舞蹈《星火》" },
     { "html": "&lt;h1&gt;内联页面&lt;/h1&gt;" }
@@ -395,6 +397,7 @@
               <tr><td><code>loop</code></td><td>视频 / 音频</td><td>是否循环；默认不循环</td></tr>
               <tr><td><code>volume</code></td><td>视频 / 音频</td><td>相对音量倍率</td></tr>
               <tr><td><code>transition</code></td><td>全部</td><td>fade / cut / zoom</td></tr>
+              <tr><td><code>intermission</code></td><td>全部</td><td>true 表示中场环节，上屏时播放中场音乐</td></tr>
             </tbody>
           </table>
         </section>
@@ -450,6 +453,7 @@
               <tr><td><kbd>B</kbd></td><td>黑屏</td></tr>
               <tr><td><kbd>R</kbd></td><td>重播当前</td></tr>
               <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>触发快捷素材</td></tr>
+              <tr><td><kbd>M</kbd></td><td>开启 / 结束中场</td></tr>
               <tr><td><kbd>I</kbd></td><td>插入临时环节</td></tr>
               <tr><td><kbd>?</kbd> / <kbd>/</kbd></td><td>打开使用文档</td></tr>
               <tr><td><kbd>Ctrl/⌘ + Enter</kbd></td><td>字幕上屏</td></tr>
@@ -466,7 +470,7 @@
             <li>音频以唱片 + 均衡条卡片显示，同样带标题、时间与进度条。</li>
             <li>播放器卡片尺寸自适应，不会溢出屏幕。</li>
             <li>视频与音频默认不循环，可在 <code>show.json</code> 中用 <code>"loop": true</code> 开启。</li>
-            <li>视频 / 音频自然播完后，如果该环节不是开场，会进入过场屏并播放中场音乐。</li>
+            <li>视频 / 音频自然播完后会自动进入过场屏，展示当前节目表。</li>
           </ul>
           <div class="callout"><b>键盘焦点：</b>在控制台的输入框中打字时，快捷键不会触发；离开输入框后恢复。</div>
         </section>
@@ -498,13 +502,25 @@
         </section>
 
         <section id="intermission">
-          <h2><span class="no">07</span>过场屏与中场音乐</h2>
+          <h2><span class="no">07</span>过场屏与中场</h2>
+          <p>过场屏与中场是两个独立的东西：过场自动出现、展示节目表；中场需要手动开启或放在节目单的指定位置。</p>
+
+          <h3>过场屏（自动）</h3>
           <ul>
-            <li>除开场外，视频 / 音频节目 <strong>自然播完</strong> 后，大屏会出现白蓝过场屏：<code>INTERMISSION · 中场</code>、「中场休息」、「即将开始 · 下一条标题」与当前曲名。</li>
-            <li>同时从导入文件夹的 <code>中场音乐</code> 子文件夹中随机抽取一首播放；一首结束会继续随机下一首，直到下一节目上屏。</li>
-            <li>上屏下一节目、重播、播放或黑屏时，过场屏收起、中场音乐停止。</li>
-            <li>没有找到 <code>中场音乐</code> 文件夹时，过场屏仍会出现并提示放入曲库。</li>
-            <li>只有 <code>loop: false</code>（默认）的音频才会播完并触发中场；循环音频不会结束。</li>
+            <li>视频 / 音频节目 <strong>自然播完</strong> 后自动出现，不需要任何操作。</li>
+            <li>展示当前节目表：节目名、全部环节的序号 / 标题 / 分组，并标出「已结束」「接下来」。</li>
+            <li>不播放任何音乐；下一条节目上屏、重播、播放、黑屏或切换场景时自动收起。</li>
+            <li>图片、场景、文字等没有“播完”概念的环节不会自动触发过场。</li>
+          </ul>
+
+          <h3>中场（手动 / 指定位置）</h3>
+          <ul>
+            <li><strong>手动开启：</strong>侧栏「INTERMISSION / 中场」点「开启中场」，或按 <kbd>M</kbd>。</li>
+            <li><strong>指定位置：</strong>在 <code>show.json</code> 的对应位置加入 <code>{ "intermission": true, "title": "中场休息" }</code>，上屏到这一条时自动进入中场。</li>
+            <li>中场显示「中场休息」画面，并从 <code>中场音乐</code> 子文件夹随机播放音乐；一首结束会继续随机下一首。</li>
+            <li>上屏下一节目、再次点击「结束中场」或黑屏时结束；开启中场会暂停当前节目。</li>
+            <li>没有找到 <code>中场音乐</code> 文件夹时，中场画面仍会出现并提示放入曲库。</li>
+            <li>只有 <code>loop: false</code>（默认）的音频才会自然播完并触发过场；循环音频不会结束。</li>
           </ul>
         </section>
 
@@ -577,8 +593,10 @@ npm run preview</code></pre>
           <p>可能是编码不受支持（如部分 HEVC / MOV）。建议转成 H.264 的 MP4 或 WebM。</p>
           <h3>刷新后节目单还在吗？</h3>
           <p>在。节目单、素材、断点都存在 IndexedDB；换浏览器或清空缓存后会丢失。</p>
-          <h3>为什么音频播完没有出现中场？</h3>
-          <p>检查该音频是否设置了 <code>loop: true</code>；循环音频不会结束。也确认导入目录中存在 <code>中场音乐</code> 子文件夹。</p>
+          <h3>为什么音频播完没有出现过场？</h3>
+          <p>检查该音频是否设置了 <code>loop: true</code>；循环音频不会结束。过场只在视频 / 音频自然播完时自动出现。</p>
+          <h3>为什么开启中场没有音乐？</h3>
+          <p>确认导入目录中存在 <code>中场音乐</code> 子文件夹，且里面是音频文件；中场只从该目录随机取曲。</p>
           <h3>前景遮挡看不到？</h3>
           <p>确认已开启开关，且浏览器支持 WebGL；部分远程桌面 / 虚拟机环境会禁用 WebGL。</p>
         </section>
@@ -594,7 +612,7 @@ npm run preview</code></pre>
               <tr><td>网页</td><td>html / htm（单文件内联渲染，相对路径资源可能不可用）</td></tr>
             </tbody>
           </table>
-          <p class="tiny">其他文件不会进入节目单；show.json 可手动引用本地文件、外链、场景、文字与内联 HTML。</p>
+          <p class="tiny">其他文件不会进入节目单；show.json 可手动引用本地文件、外链、场景、文字、内联 HTML 与中场。</p>
         </section>
       </main>
 

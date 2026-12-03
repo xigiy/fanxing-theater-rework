@@ -423,6 +423,81 @@ body {
   color: #3b4fd8;
 }
 
+/* 过场屏：节目表 */
+.interlude-program {
+  min-width: min(56vw, 860px);
+  max-height: 74vh;
+}
+
+.interlude-program .interlude-next {
+  color: #3b4fd8;
+}
+
+.interlude-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  width: 100%;
+  max-height: 42vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.interlude-list li {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(8px, 1vw, 14px);
+  padding: clamp(4px, 0.7vh, 7px) clamp(8px, 1vw, 12px);
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: clamp(11px, 0.95vw, 15px);
+  color: #3a4763;
+  line-height: 1.4;
+}
+
+.interlude-list .il-no {
+  flex-shrink: 0;
+  width: 2.2em;
+  font-family: var(--mono);
+  font-size: 0.76em;
+  color: #8a94ad;
+}
+
+.interlude-list .il-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.interlude-list .il-group {
+  flex-shrink: 0;
+  font-size: 0.72em;
+  letter-spacing: 0.08em;
+  color: #8a94ad;
+}
+
+.interlude-list li.is-past {
+  opacity: 0.42;
+}
+
+.interlude-list li.is-current {
+  background: rgba(59, 79, 216, 0.09);
+  border-color: rgba(59, 79, 216, 0.24);
+  color: #1d2744;
+}
+
+.interlude-list li.is-next {
+  border-color: rgba(59, 79, 216, 0.4);
+  background: #ffffff;
+  color: #16203a;
+  font-weight: 600;
+}
+
 @keyframes interludeIn {
   from { opacity: 0; }
   to { opacity: 1; }
