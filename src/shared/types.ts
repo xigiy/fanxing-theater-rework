@@ -115,6 +115,7 @@ export type BusMessage =
   | { t: 'blackout'; on: boolean }
   | { t: 'subtitle'; text: string; visible: boolean }
   | { t: 'scene'; preset: ScenePreset }
+  | { t: 'seek'; time: number }
   | { t: 'status'; status: OutputStatus }
   | { t: 'ping'; at: number }
   | { t: 'pong'; at: number };

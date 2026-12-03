@@ -463,6 +463,16 @@ export function openHelpDialog(_app: App): void {
     </section>
 
     <section class="help-section">
+      <h4>进度与断点</h4>
+      <p>运输栏右侧是可拖动的进度条，拖动即可定位，大屏会立即跟随。控制台会自动缓存当前上屏环节与播放位置，刷新或重开浏览器后可接着播。</p>
+    </section>
+
+    <section class="help-section">
+      <h4>3D 舞台与前景</h4>
+      <p>大屏背景是可切换的 3D 装饰舞台。侧栏开启「3D 前景遮挡」后，静态山峦剪影会叠在播放器之上，让主卡片夹在前后景之间，形成层次（默认关闭）。</p>
+    </section>
+
+    <section class="help-section">
       <h4>大屏悬浮控制台</h4>
       <p>在大屏窗口右上角点击「控制台」（或按 <kbd>C</kbd>），会在画面上浮出一个内嵌控制台的窗口；拖动标题栏移动、右下角缩放，位置会自动记住。</p>
       <p>它和控制台共享本机缓存与实时状态，适合单屏演出时直接在大屏上操作节目。关闭后再次打开会保留现场状态。</p>
@@ -529,7 +539,7 @@ export function openHelpDialog(_app: App): void {
 
   const modal = openModal({
     kicker: 'HELP / 使用说明',
-    title: '幕控 · 舞台播控台',
+    title: '梵星剧场-重置版',
     body,
     footer,
     size: 'lg',

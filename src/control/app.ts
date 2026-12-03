@@ -46,6 +46,11 @@ export class App {
   private settingsTimer = 0;
   private lastScrollCursor: string | null = null;
   private lastStatusPaint = 0;
+  private seekDragging = false;
+  private resumeCueId: string | null = null;
+  private resumeTime = 0;
+  private playbackTimer = 0;
+  private lastPlaybackWrite = 0;
 
   private dom = {
     app: $('#app') as HTMLDivElement,
@@ -71,6 +76,7 @@ export class App {
     outputChip: $('#output-chip') as HTMLDivElement,
     outputText: $('#output-text') as HTMLElement,
     stageKind: $('#stage-kind') as HTMLElement,
+    seek: $('#seek') as HTMLInputElement,
     btnForeground: $('#btn-foreground') as HTMLButtonElement,
     fgState: $('#fg-state') as HTMLElement,
   };
@@ -108,6 +114,37 @@ export class App {
       console.warn('[load] show', err);
     }
     await this.reloadAssets();
+    try {
+      const pb = await idb.get<{
+        liveId: string | null;
+        cursorId: string | null;
+        time: number;
+        playing: boolean;
+      }>(KV_KEYS.playback);
+      if (pb) {
+        const cues = this.state.show.cues;
+        const liveOk = pb.liveId && cues.some((c) => c.id === pb.liveId);
+        const cursorOk = pb.cursorId && cues.some((c) => c.id === pb.cursorId);
+        if (liveOk && pb.liveId) {
+          this.state.liveId = pb.liveId;
+          this.state.programId = pb.liveId;
+          this.state.playing = false;
+          this.resumeCueId = pb.liveId;
+          this.resumeTime = Math.max(0, Number(pb.time) || 0);
+          this.state.status = {
+            playing: false,
+            time: this.resumeTime,
+            duration: 0,
+            fps: 0,
+            renderer: 'none',
+          };
+        }
+        if (cursorOk && pb.cursorId) this.state.cursorId = pb.cursorId;
+        else if (pb.liveId) this.state.cursorId = this.nextCueAfter(pb.liveId)?.id ?? null;
+      }
+    } catch (err) {
+      console.warn('[load] playback', err);
+    }
   }
 
   private async reloadAssets(): Promise<void> {
@@ -133,6 +170,25 @@ export class App {
     this.settingsTimer = window.setTimeout(() => {
       void idb.set(KV_KEYS.settings, this.state.settings);
     }, 200);
+  }
+
+  /** 记住当前上屏环节与播放位置，刷新/重开后可接着播 */
+  private savePlayback(immediate = false, time?: number): void {
+    window.clearTimeout(this.playbackTimer);
+    const write = () => {
+      const now = Date.now();
+      if (!immediate && now - this.lastPlaybackWrite < 2000) return;
+      this.lastPlaybackWrite = now;
+      void idb.set(KV_KEYS.playback, {
+        liveId: this.state.liveId,
+        cursorId: this.state.cursorId,
+        time: time ?? this.state.status?.time ?? 0,
+        playing: this.state.playing,
+        updatedAt: Date.now(),
+      });
+    };
+    if (immediate) write();
+    else this.playbackTimer = window.setTimeout(write, 400);
   }
 
   /* ---------------- 渲染 ---------------- */
@@ -186,12 +242,15 @@ export class App {
   private paintTimecode(): void {
     const status = this.state.status;
     const live = this.liveCue();
-    const duration = status?.duration ?? 0;
-    this.dom.tcTime.textContent = formatTime(status?.time ?? 0);
+    const duration = live ? status?.duration ?? 0 : 0;
+    const time = live ? status?.time ?? 0 : 0;
     this.dom.tcDur.textContent = duration ? formatTime(duration) : '00:00';
-    if (!live) {
-      this.dom.tcTime.textContent = '00:00';
-      this.dom.tcDur.textContent = '00:00';
+    this.dom.seek.disabled = !live || !duration;
+    if (!this.seekDragging) {
+      this.dom.tcTime.textContent = formatTime(time);
+      const pct = duration ? Math.min(100, (Math.min(time, duration) / duration) * 100) : 0;
+      this.dom.seek.value = String(Math.round(pct * 10));
+      this.dom.seek.style.setProperty('--fill', `${pct}%`);
     }
   }
 
@@ -261,6 +320,7 @@ export class App {
   selectCue(id: string | null): void {
     this.state.cursorId = id;
     this.renderAll(true);
+    this.savePlayback();
   }
 
   goCue(id: string, program = true): void {
@@ -285,6 +345,7 @@ export class App {
     };
     this.renderAll(true);
     this.pushLive();
+    this.savePlayback(true);
   }
 
   next(): void {
@@ -325,6 +386,7 @@ export class App {
     this.bus.send({ t: 'transport', action: 'replay' });
     this.renderTransport();
     this.pushLive();
+    this.savePlayback(true);
   }
 
   togglePlay(): void {
@@ -337,6 +399,7 @@ export class App {
     this.state.playing = !this.state.playing;
     this.renderTransport();
     this.pushLive();
+    this.savePlayback(true);
   }
 
   toggleBlackout(): void {
@@ -687,6 +750,10 @@ export class App {
         }
         this.sendSettings();
         this.pushLive();
+        if (this.resumeCueId && this.state.liveId === this.resumeCueId) {
+          this.bus.send({ t: 'seek', time: this.resumeTime });
+          this.resumeCueId = null;
+        }
         break;
       case 'output-ready':
         this.state.outputOpen = true;
@@ -709,6 +776,7 @@ export class App {
     if (status.renderer && status.renderer !== 'none') this.state.outputRenderer = status.renderer;
     this.paintStatus();
     this.renderChrome();
+    if (this.state.liveId) this.savePlayback();
   }
 
   /* ---------------- 事件绑定 ---------------- */
@@ -806,6 +874,30 @@ export class App {
     this.dom.volume.addEventListener('input', () => {
       const v = Number(this.dom.volume.value) / 100;
       this.setVolume(v);
+    });
+
+    const seek = this.dom.seek;
+    const seekTime = (): number => {
+      const duration = this.state.status?.duration ?? 0;
+      return duration ? (Math.min(1000, Number(seek.value)) / 1000) * duration : 0;
+    };
+    seek.addEventListener('pointerdown', () => {
+      this.seekDragging = true;
+    });
+    seek.addEventListener('input', () => {
+      const duration = this.state.status?.duration ?? 0;
+      if (!duration) return;
+      const time = seekTime();
+      const pct = Number(seek.value) / 10;
+      seek.style.setProperty('--fill', `${pct}%`);
+      this.dom.tcTime.textContent = formatTime(time);
+      this.bus.send({ t: 'seek', time });
+    });
+    seek.addEventListener('change', () => {
+      const time = seekTime();
+      this.seekDragging = false;
+      if (this.state.status) this.state.status = { ...this.state.status, time };
+      this.savePlayback(true, time);
     });
 
     this.dom.subtitleInput.addEventListener('keydown', (e) => {

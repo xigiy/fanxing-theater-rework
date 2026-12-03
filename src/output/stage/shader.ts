@@ -179,7 +179,7 @@ void main() {
 }
 `;
 
-/** 前景遮挡层：透明背景上的漂浮光斑与光带，叠在播放器 / 主内容之上 */
+/** 前景遮挡层：静态山峦剪影，卡片夹在后景与前景之间 */
 export const FOREGROUND_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
@@ -196,46 +196,71 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
-vec4 orb(vec2 p, vec2 c, float r, vec3 col, float t, float seed, float oct) {
-  float d = length(p - c);
-  float core = smoothstep(r, r * 0.12, d);
-  float halo = smoothstep(r * 1.7, r * 0.35, d);
-  float ang = atan(p.y - c.y, p.x - c.x);
-  float wobble = 0.82 + 0.18 * sin(ang * 3.0 + t * 0.6 + seed * 6.283);
-  float edges = 0.55 + 0.45 * smoothstep(0.02, 0.35, d / max(r, 0.001));
-  float a = (core * 0.42 + halo * 0.16) * wobble * edges;
-  if (oct < 1.5) a *= 0.85;
-  return vec4(col, a);
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float ridge(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += amp * vnoise(p);
+    p *= 2.03;
+    amp *= 0.5;
+  }
+  return v;
+}
+
+float heightAt(float x, float seed, float scale, float base, float amp) {
+  float n = ridge(vec2(x * scale + seed, seed * 3.7));
+  return base + (n - 0.5) * amp;
 }
 
 void main() {
-  vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
-  float t = uTime;
-  vec2 drift = vec2(sin(t * 0.16), cos(t * 0.13)) * 0.075;
-  float halfW = max(uAspect * 0.5, 0.001);
-  float oct = uQuality < 0.5 ? 2.0 : 3.0;
+  vec2 uv = vUv;
+  float x = uv.x;
+  float y = uv.y;
 
-  vec4 a = orb(p, vec2(-halfW * 0.86, 0.26) + drift, 0.36, vec3(1.00, 0.62, 0.22), t, 0.10, oct);
-  vec4 b = orb(p, vec2(halfW * 0.92, -0.22) + drift.yx * 0.8, 0.42, vec3(0.10, 0.85, 0.68), t, 0.42, oct);
-  vec4 c = orb(p, vec2(halfW * 0.62, 0.38) - drift * 0.5, 0.24, vec3(0.55, 0.75, 1.00), t, 0.77, oct);
-  vec4 d = orb(p, vec2(-halfW * 0.55, -0.40) - drift.yx * 0.6, 0.20, vec3(1.00, 0.82, 0.55), t, 0.91, oct);
+  float h1 = heightAt(x, 11.0, 3.0, 0.30, 0.11);
+  float h2 = heightAt(x, 37.0, 4.2, 0.215, 0.095);
+  float h3 = heightAt(x, 73.0, 6.0, 0.135, 0.075);
 
-  float alpha = a.a + b.a + c.a + d.a;
-  vec3 rgb = a.rgb * a.a + b.rgb * b.a + c.rgb * c.a + d.rgb * d.a;
-  rgb = alpha > 0.001 ? rgb / alpha : vec3(0.0);
+  float m1 = 1.0 - smoothstep(h1 - 0.004, h1 + 0.004, y);
+  float m2 = 1.0 - smoothstep(h2 - 0.004, h2 + 0.004, y);
+  float m3 = 1.0 - smoothstep(h3 - 0.004, h3 + 0.004, y);
 
-  float streakX = p.x - p.y * 0.62 - 0.12;
-  float streak = exp(-pow(streakX * 2.4, 2.0)) * 0.055;
-  rgb += vec3(1.0, 0.82, 0.55) * streak;
-  alpha += streak;
+  vec3 cFar = vec3(0.17, 0.24, 0.46);
+  vec3 cMid = vec3(0.08, 0.13, 0.32);
+  vec3 cNear = vec3(0.02, 0.04, 0.13);
 
-  float edge = max(abs(p.x) / halfW, abs(p.y) / 0.5);
-  alpha *= mix(0.35, 1.0, smoothstep(0.12, 0.55, edge));
-  alpha += exp(-length(p) * 3.0) * uPulse * 0.06;
+  vec3 col = cFar;
+  float a = m1 * 0.68;
+  col = mix(col, cMid, m2);
+  a = max(a, m2 * 0.86);
+  col = mix(col, cNear, m3);
+  a = max(a, m3 * 0.97);
 
-  alpha = clamp(alpha, 0.0, 0.82) * (0.45 + 0.55 * uIntensity);
-  rgb = clamp(rgb * (0.6 + 0.4 * uIntensity), 0.0, 1.0);
+  // 山脊冷光
+  float rim1 = exp(-abs(y - h1) * 140.0) * m1;
+  float rim2 = exp(-abs(y - h2) * 150.0) * m2;
+  col += vec3(0.28, 0.52, 0.95) * rim1 * 0.35;
+  col += vec3(0.22, 0.42, 0.85) * rim2 * 0.22;
 
-  gl_FragColor = vec4(rgb, alpha);
+  // 山后薄雾
+  float haze = exp(-max(y - h1, 0.0) * 5.5) * step(h1, y) * 0.10;
+  col += vec3(0.20, 0.34, 0.62) * haze;
+  a = max(a, haze);
+
+  float k = 0.72 + 0.28 * uIntensity;
+  col *= k;
+  a = clamp(a * (0.9 + 0.1 * uIntensity), 0.0, 1.0);
+  gl_FragColor = vec4(col, a);
 }
 `;

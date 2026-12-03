@@ -105,6 +105,7 @@ export const KV_KEYS = {
   show: 'show',
   settings: 'settings',
   lastImport: 'last-import',
+  playback: 'playback-position',
 } as const;
 
 import type { AssetMeta } from './types';

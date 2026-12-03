@@ -113,7 +113,7 @@ function drawPoster(cfg: PosterConfig, w = 1920, h = 1080): HTMLCanvasElement {
   ctx.fillStyle = 'rgba(255,255,255,0.5)';
   ctx.font = '600 18px "SF Mono", "Cascadia Code", ui-monospace, monospace';
   ctx.textAlign = 'right';
-  ctx.fillText('STAGE VISUAL / 幕控', w - 84, 106);
+  ctx.fillText('STAGE VISUAL / 梵星剧场', w - 84, 106);
   ctx.textAlign = 'left';
   ctx.fillText('LIVE · 2026', 84, 106);
 

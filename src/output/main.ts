@@ -72,6 +72,7 @@ let sceneLabelTimer = 0;
 const CONSOLE_KEY = 'stage-cue-console-float';
 let consoleGeo = { x: 17, y: 9, w: 66, h: 82 };
 let consoleLoaded = false;
+let pendingSeek = -1;
 
 /* ---------------- 基础工具 ---------------- */
 
@@ -429,6 +430,20 @@ function buildPlayerChrome(card: HTMLDivElement, badge: string, title: string): 
   return { card, fill, timeEl, stateEl };
 }
 
+function applyPendingSeek(media: HTMLMediaElement): void {
+  if (pendingSeek < 0) return;
+  const target = pendingSeek;
+  const apply = () => {
+    const duration = Number.isFinite(media.duration) ? media.duration : 0;
+    if (!duration) return;
+    media.currentTime = clamp(target, 0, Math.max(0, duration - 0.05));
+    pendingSeek = -1;
+    sendStatus();
+  };
+  if (Number.isFinite(media.duration) && media.duration > 0) apply();
+  else media.addEventListener('loadedmetadata', apply, { once: true });
+}
+
 function wirePlayer(ui: PlayerUi, media: HTMLMediaElement): void {
   const paint = () => {
     const duration = Number.isFinite(media.duration) ? media.duration : 0;
@@ -481,6 +496,7 @@ async function applyForeground(): Promise<void> {
 
 async function renderCue(cue: Cue | null, transition: LiveState['transition']): Promise<void> {
   statusError = '';
+  pendingSeek = -1;
   if (!cue) {
     clearLayers();
     stage?.setPreset(ambientPreset);
@@ -570,6 +586,7 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
 
       layerMedia.set(layer, video);
       mediaEl = video;
+      applyPendingSeek(video);
       video.addEventListener('ended', () => {
         live = { ...live, playing: false };
         stage?.setIntensity(0.42);
@@ -623,6 +640,7 @@ async function renderCue(cue: Cue | null, transition: LiveState['transition']): 
 
       layerMedia.set(layer, audio);
       mediaEl = audio;
+      applyPendingSeek(audio);
 
       audio.addEventListener('ended', () => {
         live = { ...live, playing: false };
@@ -726,6 +744,16 @@ function handleMessage(msg: BusMessage): void {
     case 'live':
       applyLive(msg.live);
       break;
+    case 'seek': {
+      const duration = mediaEl && Number.isFinite(mediaEl.duration) ? mediaEl.duration : 0;
+      if (!mediaEl || !duration) {
+        pendingSeek = msg.time;
+        break;
+      }
+      mediaEl.currentTime = clamp(msg.time, 0, Math.max(0, duration - 0.05));
+      sendStatus();
+      break;
+    }
     case 'transport': {
       if (msg.action === 'toggle') {
         live = { ...live, playing: !live.playing };
@@ -825,22 +853,24 @@ function tickClock(): void {
   });
 }
 
+function sendStatus(): void {
+  const duration = mediaEl && Number.isFinite(mediaEl.duration) ? mediaEl.duration : 0;
+  const time = mediaEl ? mediaEl.currentTime : 0;
+  bus.send({
+    t: 'status',
+    status: {
+      playing: live.playing,
+      time,
+      duration,
+      fps: stage?.fps() ?? 0,
+      renderer: stage?.kind ?? 'none',
+      error: statusError || undefined,
+    },
+  });
+}
+
 function startStatusLoop(): void {
-  window.setInterval(() => {
-    const duration = mediaEl && Number.isFinite(mediaEl.duration) ? mediaEl.duration : 0;
-    const time = mediaEl ? mediaEl.currentTime : 0;
-    bus.send({
-      t: 'status',
-      status: {
-        playing: live.playing,
-        time,
-        duration,
-        fps: stage?.fps() ?? 0,
-        renderer: stage?.kind ?? 'none',
-        error: statusError || undefined,
-      },
-    });
-  }, 500);
+  window.setInterval(sendStatus, 500);
 }
 
 async function keepAwake(): Promise<void> {
