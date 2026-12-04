@@ -77,8 +77,8 @@ let webHintTimer = 0;
 let sceneLabelTimer = 0;
 
 /* 悬浮控制台：在输出页面内浮一个内嵌控制页的 iframe */
-const CONSOLE_KEY = 'stage-cue-console-float';
-let consoleGeo = { x: 17, y: 9, w: 66, h: 82 };
+const CONSOLE_KEY = 'stage-cue-console-float-v2';
+let consoleGeo = { x: 22, y: 11, w: 56, h: 74 };
 let consoleLoaded = false;
 let pendingSeek = -1;
 let interludeAudio: HTMLAudioElement | null = null;

@@ -703,6 +703,8 @@ body {
   flex-direction: column;
   min-width: 320px;
   min-height: 240px;
+  max-width: min(1040px, 92vw);
+  max-height: 78vh;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid rgba(107, 127, 245, 0.35);
